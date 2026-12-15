@@ -1,5 +1,5 @@
-import { TicketsPage } from "@/features/itops/ItOpsPages";
+import ItOpsDashboard from "@/features/itops/ItOpsDashboard";
 
 export default function ItTicketsRoute() {
-  return <TicketsPage />;
+  return <ItOpsDashboard initialTab="tickets" />;
 }

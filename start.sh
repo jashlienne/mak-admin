@@ -10,8 +10,9 @@ PY=backend/.venv/bin/python
 
 (
   cd backend
-  ../"$PY" manage.py makemigrations staff_calendar
+  ../"$PY" manage.py makemigrations staff_calendar itops
   ../"$PY" manage.py migrate
+  ../"$PY" manage.py backfill_allocations
   if [ ! -f .admin-created ]; then
     echo "Create your admin login now:"
     ../"$PY" manage.py createsuperuser && touch .admin-created

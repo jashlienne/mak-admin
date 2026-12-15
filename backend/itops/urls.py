@@ -1,13 +1,16 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import AssetViewSet, OverviewView, TicketViewSet
+from . import views
 
 router = DefaultRouter()
-router.register("assets", AssetViewSet, basename="it-asset")
-router.register("tickets", TicketViewSet, basename="it-ticket")
+router.register("assets", views.AssetViewSet, basename="it-asset")
+router.register("allocations", views.AllocationViewSet, basename="it-allocation")
+router.register("incidents", views.IncidentViewSet, basename="it-incident")
+router.register("tickets", views.TicketViewSet, basename="it-ticket")
+router.register("people", views.PeopleViewSet, basename="it-person")
 
 urlpatterns = [
-    path("overview/", OverviewView.as_view()),
+    path("dashboard/", views.DashboardView.as_view()),
     path("", include(router.urls)),
 ]

@@ -52,7 +52,7 @@ export function CalendarWorkspace() {
         </div>
         <nav className="group" aria-label="IT Operations">
           <a href="/it/tickets"><button>IT Tickets</button></a>
-          <a href="/it/overview"><button>IT Overview</button></a>
+          <a href="/it"><button>IT Operations</button></a>
         </nav>
         <div className="user">
           <div className="who">

@@ -3,7 +3,9 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from itops.models import Asset
+from itops.exceptions import DomainError
+from itops.models import Allocation, Asset
+from itops.services import AssetDesk
 
 CURRENT = "Staff & Asset Details"
 RETURNED = "Asset Checklist Returned"
@@ -28,7 +30,7 @@ def rows(sheet):
 
 
 class Command(BaseCommand):
-    help = "One-time import of the employee asset spreadsheet."
+    help = "One-time import of the employee asset spreadsheet. Holders go through the desk, so history is recorded."
 
     def add_arguments(self, parser):
         parser.add_argument("path")
@@ -36,6 +38,7 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, path, dry_run, **options):
+        self.desk = AssetDesk()
         book = openpyxl.load_workbook(path, data_only=True)
 
         # Returned first, so a re-issued item ends up with its current holder
@@ -44,22 +47,31 @@ class Command(BaseCommand):
             note = (f"Returned by {text(r['Employee Name'])}"
                     f"{f' on {returned:%Y-%m-%d}' if returned else ''}, "
                     f"condition: {text(r['Condition']) or 'not recorded'}.")
-            self.save(r["Laptop / Asset ID"], "laptop", "Laptop", None, None, note)
-            self.save(self.card(r["Access Card"]), "other", "Access card", None, None, note)
+            laptop = r["Laptop / Asset ID"]
+            self.place(laptop, "laptop", "Laptop", note=note)
+            self.place(self.charger_tag(laptop), "charger", "Laptop charger", note=note,
+                       serial=r["Laptop Charger / Asset Serial No."])
+            self.place(self.card(r["Access Card"]), "access_card", "Access card", note=note)
 
         for r in rows(book[CURRENT]):
             user = self.user_for(r["Employee Name"], r["Email Address"])
-            issued = r["Date Issued"]
-            extras = (f"Charger: {clean_id(r['Laptop Charger / Asset Serial No.'])}. "
-                      f"Also issued: {text(r['Other Company-Issued Equipment'])}.")
-            self.save(r["Laptop / Asset ID"], "laptop", "Laptop", user, issued, extras)
-            self.save(self.card(r["Access Card"]), "other", "Access card", user, issued, "")
+            issued = r["Date Issued"].date() if r["Date Issued"] else None
+            laptop = r["Laptop / Asset ID"]
+            extras = f"Also issued: {text(r['Other Company-Issued Equipment'])}."
+            self.place(laptop, "laptop", "Laptop", user, issued, extras)
+            self.place(self.charger_tag(laptop), "charger", "Laptop charger", user, issued,
+                       serial=r["Laptop Charger / Asset Serial No."])
+            self.place(self.card(r["Access Card"]), "access_card", "Access card", user, issued)
             if not text(r["Access Card"]):
                 self.stdout.write(self.style.WARNING(f"No access card: {text(r['Employee Name'])}"))
 
         if dry_run:
             transaction.set_rollback(True)
             self.stdout.write("Dry run, nothing saved.")
+
+    def charger_tag(self, laptop_id):
+        # The sheet's charger "serial" is the same for everyone, so tag by laptop
+        return f"CHG-{clean_id(laptop_id)}" if clean_id(laptop_id) else ""
 
     def card(self, value):
         return f"CARD-{clean_id(value)}" if clean_id(value) else ""
@@ -79,15 +91,20 @@ class Command(BaseCommand):
             self.stdout.write(f"New user: {email}")
         return user
 
-    def save(self, tag, kind, name, user, issued, note):
+    def place(self, tag, kind, name, user=None, issued=None, note="", serial=""):
         tag = clean_id(tag)
         if not tag:
             return
         asset = Asset.objects.filter(tag__iexact=tag).first() or Asset(tag=tag)
-        asset.type, asset.name = kind, name
-        asset.assigned_to, asset.issued_on = user, issued
-        asset.status = "assigned" if user else "in_stock"
+        asset.type, asset.name, asset.serial_number = kind, name, clean_id(serial)
         if note and note not in asset.notes:
             asset.notes = f"{asset.notes}\n{note}".strip()
         asset.save()
-        self.stdout.write(f"{tag}: {user.email if user else 'in stock'}")
+        if user and asset.assigned_to_id != user.id:
+            try:
+                if asset.is_held:
+                    self.desk.return_asset(asset, reason=Allocation.ReturnReason.TRANSFER)
+                self.desk.issue(asset, user, issued)
+            except DomainError as e:
+                self.stdout.write(self.style.WARNING(f"{tag}: {e}"))
+        self.stdout.write(f"{tag}: {asset.assigned_to.email if asset.assigned_to_id else 'in stock'}")

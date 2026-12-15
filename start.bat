@@ -34,8 +34,10 @@ if errorlevel 1 ( pause & exit /b 1 )
 if errorlevel 1 ( pause & exit /b 1 )
 
 pushd backend
-"%PY%" manage.py makemigrations staff_calendar
+"%PY%" manage.py makemigrations staff_calendar itops
 "%PY%" manage.py migrate
+if errorlevel 1 ( popd & pause & exit /b 1 )
+"%PY%" manage.py backfill_allocations
 if errorlevel 1 ( popd & pause & exit /b 1 )
 if not exist .admin-created (
   echo.

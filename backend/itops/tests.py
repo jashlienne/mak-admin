@@ -1,7 +1,10 @@
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from .models import Asset, Ticket
+from .management.commands.import_assets import Command as ImportAssetsCommand
+from .models import Asset, Incident, Ticket
 
 
 class ItOpsApiTests(APITestCase):
@@ -53,7 +56,7 @@ class ItOpsApiTests(APITestCase):
         self.assertEqual(response.data["reporter"], self.employee.id)
         self.assertNotEqual(response.data["id"], other_ticket.id)
 
-    def test_staff_overview_includes_assets_and_only_unresolved_tickets(self):
+    def test_staff_dashboard_and_people_include_asset_data(self):
         Ticket.objects.create(
             reporter=self.employee,
             category=Ticket.Category.SOFTWARE,
@@ -63,21 +66,80 @@ class ItOpsApiTests(APITestCase):
         )
         self.client.force_authenticate(self.admin)
 
-        response = self.client.get("/api/it/overview/")
+        dashboard = self.client.get("/api/it/dashboard/")
+        people = self.client.get("/api/it/people/")
 
-        self.assertEqual(response.status_code, 200)
-        employee_row = next(row for row in response.data if row["id"] == self.employee.id)
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertIn("inventory", dashboard.data)
+        self.assertEqual(people.status_code, 200)
+        employee_row = next(row for row in people.data if row["id"] == self.employee.id)
         self.assertEqual([asset["id"] for asset in employee_row["assets"]], [self.asset.id])
-        self.assertEqual([ticket["id"] for ticket in employee_row["tickets"]], [self.ticket.id])
 
-    def test_staff_can_update_ticket_status(self):
+    def test_staff_can_claim_and_resolve_ticket(self):
         self.client.force_authenticate(self.admin)
 
-        response = self.client.patch(
-            f"/api/it/tickets/{self.ticket.id}/",
-            {"status": Ticket.Status.IN_PROGRESS},
-        )
+        response = self.client.post(f"/api/it/tickets/{self.ticket.id}/claim/")
 
         self.assertEqual(response.status_code, 200)
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.status, Ticket.Status.IN_PROGRESS)
+        self.assertEqual(self.ticket.assignee, self.admin)
+
+        response = self.client.post(
+            f"/api/it/tickets/{self.ticket.id}/resolve/",
+            {"note": "Application access restored."},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.status, Ticket.Status.RESOLVED)
+
+    def test_staff_can_report_and_resolve_asset_breakage(self):
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.post(
+            "/api/it/incidents/",
+            {"asset": self.asset.id, "broken_on": date.today().isoformat(), "reason": "Screen cracked."},
+        )
+
+        self.assertEqual(response.status_code, 201)
+        incident = Incident.objects.get(pk=response.data["id"])
+        self.assertEqual(incident.holder, self.employee)
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.status, Asset.Status.BROKEN)
+
+        response = self.client.post(
+            f"/api/it/incidents/{incident.id}/repair/",
+            {"resolved_on": date.today().isoformat(), "resolution": "Screen replaced."},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.status, Asset.Status.ASSIGNED)
+
+    def test_employee_cannot_report_asset_breakage(self):
+        self.client.force_authenticate(self.employee)
+
+        response = self.client.post(
+            "/api/it/incidents/",
+            {"asset": self.asset.id, "broken_on": date.today().isoformat(), "reason": "Screen cracked."},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Incident.objects.exists())
+
+    def test_asset_reimport_preserves_open_breakage_status(self):
+        Incident.objects.create(
+            asset=self.asset,
+            holder=self.employee,
+            broken_on=date.today(),
+            reason="Screen cracked.",
+        )
+        self.asset.status = Asset.Status.BROKEN
+        self.asset.save(update_fields=["status"])
+
+        ImportAssetsCommand().place(
+            self.asset.tag, "laptop", "Work laptop", self.employee, date.today(), ""
+        )
+
+        self.asset.refresh_from_db()
+        self.assertEqual(self.asset.status, Asset.Status.BROKEN)
