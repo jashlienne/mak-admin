@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.admin-created
+.env.local
+db.sqlite3
+node_modules/
+.next/
