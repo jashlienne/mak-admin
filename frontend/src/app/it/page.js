@@ -1,5 +1,5 @@
-import ItOpsDashboard from "@/features/itops/ItOpsDashboard";
+import ItOpsHub from "@/features/itops/ItOpsHub";
 
 export default function ItRoute() {
-  return <ItOpsDashboard />;
+  return <ItOpsHub />;
 }
