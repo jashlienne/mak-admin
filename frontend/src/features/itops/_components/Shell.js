@@ -1,15 +1,6 @@
-import Link from "next/link";
-import h from "../hub.module.css";
-import s from "../it.module.css";
+import { AppShell } from "@/components/AppShell";
 
-// Page frame: optional back link, title, subtitle.
-export default function Shell({ title, subtitle, back = true, children }) {
-  return (
-    <main className={s.page}>
-      {back && <Link href="/it" className={h.back}>← Dashboard</Link>}
-      <h1>{title}</h1>
-      {subtitle && <p className={s.sub}>{subtitle}</p>}
-      {children}
-    </main>
-  );
+// Kept so every IT page keeps importing the same name; the real frame lives in AppShell.
+export default function Shell({ title, subtitle, children }) {
+  return <AppShell title={title} subtitle={subtitle}>{children}</AppShell>;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AppShell } from "@/components/AppShell";
 import type { CalendarEvent } from "../domain/CalendarEvent";
 import { CalendarMonth } from "../domain/CalendarMonth";
 import type { PeriodMode } from "../domain/CalendarPeriod";
@@ -9,7 +10,6 @@ import { CalendarView } from "./CalendarView";
 import { EventForm } from "./EventForm";
 import { LogsView } from "./LogsView";
 import { TableView } from "./TableView";
-import { ThemeToggle } from "./ThemeToggle";
 import { TimeGridView } from "./TimeGridView";
 import { ViewSwitcher, type View } from "./ViewSwitcher";
 
@@ -24,16 +24,16 @@ export function CalendarWorkspace() {
 
   if (error?.status === 401 || error?.status === 403) {
     return (
-      <main>
+      <AppShell title="Projects" subtitle="Staff calendar">
         <div className="card signin">
-          <h1>Staff Calendar</h1>
+          <h1>Sign in required</h1>
           <p className="muted">Sign in with a staff account to continue.</p>
           <div className="group" style={{ justifyContent: "center" }}>
             <a href={LOGIN_URL} target="_blank" rel="noreferrer"><button className="primary">Sign in</button></a>
             <button onClick={reload}>I've signed in, retry</button>
           </div>
         </div>
-      </main>
+      </AppShell>
     );
   }
 
@@ -41,20 +41,11 @@ export function CalendarWorkspace() {
   const go = (steps: number) => setAnchor(period.shift(steps).anchor);
 
   return (
-    <main>
-      <header className="header">
-        <div className="brand">
-          <div className="logo" aria-hidden>📅</div>
-          <div>
-            <h1>Staff Calendar</h1>
-            <span className="muted">Meetings, deadlines and leave for the whole team</span>
-          </div>
-        </div>
-        <nav className="group" aria-label="IT Operations">
-          <a href="/it/tickets"><button>IT Tickets</button></a>
-          <a href="/it"><button>IT Operations</button></a>
-        </nav>
-        <div className="user">
+    <AppShell
+      title="Staff Calendar"
+      subtitle="Meetings, deadlines and leave for the whole team"
+      user={
+        <>
           <div className="who">
             <span>{user.name}</span>
             <div className="pills">
@@ -64,10 +55,9 @@ export function CalendarWorkspace() {
             </div>
           </div>
           <div className="avatar" aria-hidden>{user.initial}</div>
-          <ThemeToggle />
-        </div>
-      </header>
-
+        </>
+      }
+    >
       {error && <div className="banner">{error.message}</div>}
 
       <section className="card">
@@ -121,6 +111,6 @@ export function CalendarWorkspace() {
           onClose={() => setEditing(null)}
         />
       )}
-    </main>
+    </AppShell>
   );
 }

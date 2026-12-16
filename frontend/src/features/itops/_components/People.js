@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import { api } from "../itopsApi";
-import s from "../it.module.css";
 import { Alert, label, useLoad } from "./ui";
 
 const load = () => api("people/");
@@ -30,9 +29,9 @@ export default function People() {
     <>
       <Alert text={error} />
       {leaver && (
-        <form className={s.form} onSubmit={confirm}>
+        <form className="card panel" onSubmit={confirm}>
           <b>Offboard {leaver.name}</b>
-          {leaver.assets.length === 0 && <span className={s.muted}>Holds no assets.</span>}
+          {leaver.assets.length === 0 && <span className="muted">Holds no assets.</span>}
           {leaver.assets.map((a) => (
             <label key={a.id}>{a.tag} ({label(a.type)}){" "}
               <select value={conditions[a.id]} onChange={(e) => setConditions({ ...conditions, [a.id]: e.target.value })}>
@@ -41,23 +40,23 @@ export default function People() {
               </select>
             </label>
           ))}
-          <label><input type="checkbox" checked={deactivate} onChange={(e) => setDeactivate(e.target.checked)} /> Deactivate their account</label>
-          <div className={s.bar}>
-            <button className={`${s.btn} ${s.primary}`}>Confirm offboarding</button>
-            <button type="button" className={s.btn} onClick={() => setLeaver(null)}>Cancel</button>
+          <label className="check"><input type="checkbox" checked={deactivate} onChange={(e) => setDeactivate(e.target.checked)} /> Deactivate their account</label>
+          <div className="bar">
+            <button className="primary">Confirm offboarding</button>
+            <button type="button" onClick={() => setLeaver(null)}>Cancel</button>
           </div>
         </form>
       )}
-      <div className={s.scroll}>
-        <table className={s.table}>
+      <div className="card scroll">
+        <table>
           <thead><tr><th>Person</th><th>Assets</th><th>Open tickets</th><th /></tr></thead>
           <tbody>
             {data.map((p) => (
               <tr key={p.id}>
-                <td>{p.name}<div className={s.muted}>{p.email}</div></td>
+                <td>{p.name}<div className="muted">{p.email}</div></td>
                 <td>{p.assets.map((a) => <div key={a.id}>{a.tag}</div>)}</td>
                 <td>{p.open_tickets}</td>
-                <td><button className={`${s.btn} ${s.danger}`} onClick={() => start(p)}>Offboard</button></td>
+                <td><div className="actions"><button className="danger" onClick={() => start(p)}>Offboard</button></div></td>
               </tr>
             ))}
           </tbody>

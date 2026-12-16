@@ -1,5 +1,6 @@
-import ItOpsDashboard from "@/features/itops/ItOpsDashboard";
+import { redirect } from "next/navigation";
 
+// Old address: the ticket list now lives at /it/helpdesk like every other IT page.
 export default function ItTicketsRoute() {
-  return <ItOpsDashboard initialTab="tickets" />;
+  redirect("/it/helpdesk");
 }

@@ -1,8 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "../itopsApi";
-import s from "../it.module.css";
-import { Alert, label, pill, today, useLoad } from "./ui";
+import { Alert, label, statusClass, today, useLoad } from "./ui";
 
 const load = () => Promise.all([api("assets/"), api("people/")]);
 const TYPES = ["laptop", "charger", "access_card"];
@@ -61,7 +60,7 @@ export default function Assets() {
     <>
       <Alert text={error} />
       {panel && (
-        <form className={s.form} onSubmit={submit}>
+        <form className="card panel" onSubmit={submit}>
           <b>{BUTTON[panel.kind]}: {panel.asset.tag}</b>
           {panel.kind === "issue" && (
             <select required aria-label="Person" value={f.person || ""} onChange={set("person")}>
@@ -94,35 +93,37 @@ export default function Assets() {
             <textarea rows={2} required={panel.kind === "report"} value={f.note} onChange={set("note")}
               placeholder={panel.kind === "report" ? "What happened?" : "Notes (optional)"} />
           )}
-          <div className={s.bar}>
-            <button className={`${s.btn} ${s.primary}`}>Confirm</button>
-            <button type="button" className={s.btn} onClick={() => setPanel(null)}>Cancel</button>
+          <div className="bar">
+            <button className="primary">Confirm</button>
+            <button type="button" onClick={() => setPanel(null)}>Cancel</button>
           </div>
         </form>
       )}
 
-      <div className={s.bar}>
+      <div className="bar">
         <input placeholder="Search tag, item or person" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
           <option value="">All types</option>
           {TYPES.map((t) => <option key={t} value={t}>{label(t)}</option>)}
         </select>
       </div>
-      <div className={s.scroll}>
-        <table className={s.table}>
+      <div className="card scroll">
+        <table>
           <thead><tr><th>Tag</th><th>Item</th><th>Holder</th><th>Status</th><th>Issued</th><th /></tr></thead>
           <tbody>
             {shown.map((a) => (
               <tr key={a.id}>
                 <td>{a.tag}</td><td>{label(a.type)}</td>
-                <td>{a.holder_name || <span className={s.muted}>-</span>}</td>
-                <td><span className={pill(a.status)}>{label(a.status)}</span></td>
+                <td>{a.holder_name || <span className="muted">-</span>}</td>
+                <td><span className={statusClass(a.status)}>{label(a.status)}</span></td>
                 <td>{a.issued_on || ""}</td>
                 <td>
-                  {ACTIONS[a.status].filter((k) => k !== "return" || a.holder_name).map((k) => (
-                    <button key={k} className={`${s.btn} ${k === "report" || k === "writeoff" ? s.danger : ""}`}
-                      onClick={() => open(k, a)}>{BUTTON[k]}</button>
-                  ))}
+                  <div className="actions">
+                    {ACTIONS[a.status].filter((k) => k !== "return" || a.holder_name).map((k) => (
+                      <button key={k} className={k === "report" || k === "writeoff" ? "danger" : undefined}
+                        onClick={() => open(k, a)}>{BUTTON[k]}</button>
+                    ))}
+                  </div>
                 </td>
               </tr>
             ))}
