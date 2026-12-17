@@ -1,0 +1,1973 @@
+From 8a519d380771f7ace25245a267550099478dcff5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 17 Dec 2026 06:40:39 +0000
+Subject: [PATCH] Reorganise backend: move itops into apps/ and split into
+ packages
+
+---
+ README.md                                     |   2 +-
+ backend/{ => apps}/itops/__init__.py          |   0
+ backend/{ => apps}/itops/admin.py             |   0
+ backend/{ => apps}/itops/apps.py              |   3 +-
+ backend/{ => apps}/itops/exceptions.py        |   0
+ .../{ => apps}/itops/management/__init__.py   |   0
+ .../itops/management/commands/__init__.py     |   0
+ .../commands/backfill_allocations.py          |   2 +-
+ .../management/commands/import_assets.py      |   6 +-
+ .../itops/migrations/0001_initial.py          |   0
+ ..._asset_status_alter_asset_type_incident.py |   0
+ ...t_outcome_incident_replaced_by_and_more.py |   0
+ .../{ => apps}/itops/migrations/__init__.py   |   0
+ backend/apps/itops/models/__init__.py         |  12 +
+ backend/apps/itops/models/allocation.py       |  54 +++++
+ backend/apps/itops/models/asset.py            |  71 ++++++
+ backend/apps/itops/models/incident.py         |  44 ++++
+ backend/apps/itops/models/ticket.py           |  61 +++++
+ backend/apps/itops/serializers/__init__.py    |  19 ++
+ backend/apps/itops/serializers/allocation.py  |  43 ++++
+ backend/apps/itops/serializers/asset.py       |  23 ++
+ backend/apps/itops/serializers/incident.py    |  33 +++
+ backend/apps/itops/serializers/ticket.py      |  31 +++
+ backend/apps/itops/services/__init__.py       |  14 ++
+ backend/apps/itops/services/allocation.py     |  41 ++++
+ backend/apps/itops/services/dashboard.py      |  43 ++++
+ backend/apps/itops/services/desk.py           |  48 ++++
+ backend/apps/itops/services/incident.py       |  67 ++++++
+ backend/apps/itops/services/people.py         |   2 +
+ backend/apps/itops/tests/__init__.py          |   0
+ .../tests.py => apps/itops/tests/test_api.py} |   4 +-
+ backend/{ => apps}/itops/urls.py              |   0
+ backend/apps/itops/views/__init__.py          |  16 ++
+ backend/apps/itops/views/allocation.py        |  18 ++
+ backend/apps/itops/views/asset.py             |  39 ++++
+ backend/apps/itops/views/common.py            |  32 +++
+ backend/apps/itops/views/dashboard.py         |  12 +
+ backend/apps/itops/views/incident.py          |  43 ++++
+ backend/apps/itops/views/people.py            |  32 +++
+ backend/apps/itops/views/ticket.py            |  47 ++++
+ backend/config/settings.py                    |   2 +-
+ backend/config/urls.py                        |   2 +-
+ backend/itops/models.py                       | 218 ------------------
+ backend/itops/serializers.py                  | 118 ----------
+ backend/itops/services.py                     | 187 ---------------
+ backend/itops/views.py                        | 188 ---------------
+ 46 files changed, 856 insertions(+), 721 deletions(-)
+ rename backend/{ => apps}/itops/__init__.py (100%)
+ rename backend/{ => apps}/itops/admin.py (100%)
+ rename backend/{ => apps}/itops/apps.py (65%)
+ rename backend/{ => apps}/itops/exceptions.py (100%)
+ rename backend/{ => apps}/itops/management/__init__.py (100%)
+ rename backend/{ => apps}/itops/management/commands/__init__.py (100%)
+ rename backend/{ => apps}/itops/management/commands/backfill_allocations.py (93%)
+ rename backend/{ => apps}/itops/management/commands/import_assets.py (97%)
+ rename backend/{ => apps}/itops/migrations/0001_initial.py (100%)
+ rename backend/{ => apps}/itops/migrations/0002_alter_asset_status_alter_asset_type_incident.py (100%)
+ rename backend/{ => apps}/itops/migrations/0003_incident_outcome_incident_replaced_by_and_more.py (100%)
+ rename backend/{ => apps}/itops/migrations/__init__.py (100%)
+ create mode 100644 backend/apps/itops/models/__init__.py
+ create mode 100644 backend/apps/itops/models/allocation.py
+ create mode 100644 backend/apps/itops/models/asset.py
+ create mode 100644 backend/apps/itops/models/incident.py
+ create mode 100644 backend/apps/itops/models/ticket.py
+ create mode 100644 backend/apps/itops/serializers/__init__.py
+ create mode 100644 backend/apps/itops/serializers/allocation.py
+ create mode 100644 backend/apps/itops/serializers/asset.py
+ create mode 100644 backend/apps/itops/serializers/incident.py
+ create mode 100644 backend/apps/itops/serializers/ticket.py
+ create mode 100644 backend/apps/itops/services/__init__.py
+ create mode 100644 backend/apps/itops/services/allocation.py
+ create mode 100644 backend/apps/itops/services/dashboard.py
+ create mode 100644 backend/apps/itops/services/desk.py
+ create mode 100644 backend/apps/itops/services/incident.py
+ create mode 100644 backend/apps/itops/services/people.py
+ create mode 100644 backend/apps/itops/tests/__init__.py
+ rename backend/{itops/tests.py => apps/itops/tests/test_api.py} (97%)
+ rename backend/{ => apps}/itops/urls.py (100%)
+ create mode 100644 backend/apps/itops/views/__init__.py
+ create mode 100644 backend/apps/itops/views/allocation.py
+ create mode 100644 backend/apps/itops/views/asset.py
+ create mode 100644 backend/apps/itops/views/common.py
+ create mode 100644 backend/apps/itops/views/dashboard.py
+ create mode 100644 backend/apps/itops/views/incident.py
+ create mode 100644 backend/apps/itops/views/people.py
+ create mode 100644 backend/apps/itops/views/ticket.py
+ delete mode 100644 backend/itops/models.py
+ delete mode 100644 backend/itops/serializers.py
+ delete mode 100644 backend/itops/services.py
+ delete mode 100644 backend/itops/views.py
+
+diff --git a/README.md b/README.md
+index d69ad55..534a335 100644
+--- a/README.md
++++ b/README.md
+@@ -87,7 +87,7 @@ Backend:
+ 
+ ```bat
+ backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run
+-backend\.venv\Scripts\python.exe backend\manage.py test itops apps.staff_calendar
++backend\.venv\Scripts\python.exe backend\manage.py test apps
+ ```
+ 
+ Frontend:
+diff --git a/backend/itops/__init__.py b/backend/apps/itops/__init__.py
+similarity index 100%
+rename from backend/itops/__init__.py
+rename to backend/apps/itops/__init__.py
+diff --git a/backend/itops/admin.py b/backend/apps/itops/admin.py
+similarity index 100%
+rename from backend/itops/admin.py
+rename to backend/apps/itops/admin.py
+diff --git a/backend/itops/apps.py b/backend/apps/itops/apps.py
+similarity index 65%
+rename from backend/itops/apps.py
+rename to backend/apps/itops/apps.py
+index 6590f1e..be757e1 100644
+--- a/backend/itops/apps.py
++++ b/backend/apps/itops/apps.py
+@@ -3,5 +3,6 @@ from django.apps import AppConfig
+ 
+ class ItopsConfig(AppConfig):
+     default_auto_field = "django.db.models.BigAutoField"
+-    name = "itops"
++    name = "apps.itops"
++    label = "itops"  # keeps existing tables and migrations
+     verbose_name = "IT Operations"
+diff --git a/backend/itops/exceptions.py b/backend/apps/itops/exceptions.py
+similarity index 100%
+rename from backend/itops/exceptions.py
+rename to backend/apps/itops/exceptions.py
+diff --git a/backend/itops/management/__init__.py b/backend/apps/itops/management/__init__.py
+similarity index 100%
+rename from backend/itops/management/__init__.py
+rename to backend/apps/itops/management/__init__.py
+diff --git a/backend/itops/management/commands/__init__.py b/backend/apps/itops/management/commands/__init__.py
+similarity index 100%
+rename from backend/itops/management/commands/__init__.py
+rename to backend/apps/itops/management/commands/__init__.py
+diff --git a/backend/itops/management/commands/backfill_allocations.py b/backend/apps/itops/management/commands/backfill_allocations.py
+similarity index 93%
+rename from backend/itops/management/commands/backfill_allocations.py
+rename to backend/apps/itops/management/commands/backfill_allocations.py
+index 88d9c13..6d6f726 100644
+--- a/backend/itops/management/commands/backfill_allocations.py
++++ b/backend/apps/itops/management/commands/backfill_allocations.py
+@@ -2,7 +2,7 @@ from datetime import date
+ 
+ from django.core.management.base import BaseCommand
+ 
+-from itops.models import Allocation, Asset
++from apps.itops.models import Allocation, Asset
+ 
+ 
+ class Command(BaseCommand):
+diff --git a/backend/itops/management/commands/import_assets.py b/backend/apps/itops/management/commands/import_assets.py
+similarity index 97%
+rename from backend/itops/management/commands/import_assets.py
+rename to backend/apps/itops/management/commands/import_assets.py
+index 18e2c1d..521541f 100644
+--- a/backend/itops/management/commands/import_assets.py
++++ b/backend/apps/itops/management/commands/import_assets.py
+@@ -3,9 +3,9 @@ from django.contrib.auth import get_user_model
+ from django.core.management.base import BaseCommand
+ from django.db import transaction
+ 
+-from itops.exceptions import DomainError
+-from itops.models import Allocation, Asset
+-from itops.services import AssetDesk
++from apps.itops.exceptions import DomainError
++from apps.itops.models import Allocation, Asset
++from apps.itops.services import AssetDesk
+ 
+ CURRENT = "Staff & Asset Details"
+ RETURNED = "Asset Checklist Returned"
+diff --git a/backend/itops/migrations/0001_initial.py b/backend/apps/itops/migrations/0001_initial.py
+similarity index 100%
+rename from backend/itops/migrations/0001_initial.py
+rename to backend/apps/itops/migrations/0001_initial.py
+diff --git a/backend/itops/migrations/0002_alter_asset_status_alter_asset_type_incident.py b/backend/apps/itops/migrations/0002_alter_asset_status_alter_asset_type_incident.py
+similarity index 100%
+rename from backend/itops/migrations/0002_alter_asset_status_alter_asset_type_incident.py
+rename to backend/apps/itops/migrations/0002_alter_asset_status_alter_asset_type_incident.py
+diff --git a/backend/itops/migrations/0003_incident_outcome_incident_replaced_by_and_more.py b/backend/apps/itops/migrations/0003_incident_outcome_incident_replaced_by_and_more.py
+similarity index 100%
+rename from backend/itops/migrations/0003_incident_outcome_incident_replaced_by_and_more.py
+rename to backend/apps/itops/migrations/0003_incident_outcome_incident_replaced_by_and_more.py
+diff --git a/backend/itops/migrations/__init__.py b/backend/apps/itops/migrations/__init__.py
+similarity index 100%
+rename from backend/itops/migrations/__init__.py
+rename to backend/apps/itops/migrations/__init__.py
+diff --git a/backend/apps/itops/models/__init__.py b/backend/apps/itops/models/__init__.py
+new file mode 100644
+index 0000000..acaae3e
+--- /dev/null
++++ b/backend/apps/itops/models/__init__.py
+@@ -0,0 +1,12 @@
++"""Entities. Each one protects its own rules; multi-step workflows live in services/."""
++from .asset import Asset
++from .allocation import Allocation
++from .incident import Incident
++from .ticket import Ticket
++
++__all__ = [
++    "Allocation",
++    "Asset",
++    "Incident",
++    "Ticket",
++]
+diff --git a/backend/apps/itops/models/allocation.py b/backend/apps/itops/models/allocation.py
+new file mode 100644
+index 0000000..3dcb6fd
+--- /dev/null
++++ b/backend/apps/itops/models/allocation.py
+@@ -0,0 +1,54 @@
++from django.conf import settings
++from django.db import models
++from django.db.models import Q
++
++from ..exceptions import DomainError
++from .asset import Asset
++
++
++class Allocation(models.Model):
++    """One loan of an asset to a person, from issue to return."""
++
++    class IssueReason(models.TextChoices):
++        NEW_HIRE = "new_hire", "New hire"
++        REPLACEMENT = "replacement", "Replacement"
++        TRANSFER = "transfer", "Transfer"
++        OTHER = "other", "Other"
++
++    class ReturnReason(models.TextChoices):
++        OFFBOARDING = "offboarding", "Offboarding"
++        REPLACED = "replaced", "Replaced"
++        TRANSFER = "transfer", "Transfer"
++        OTHER = "other", "Other"
++
++    class Condition(models.TextChoices):
++        GOOD = "good", "Good"
++        DAMAGED = "damaged", "Damaged"
++
++    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="allocations")
++    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
++                             related_name="it_allocations")
++    issued_on = models.DateField()
++    returned_on = models.DateField(null=True, blank=True)
++    issue_reason = models.CharField(max_length=20, choices=IssueReason.choices,
++                                    default=IssueReason.NEW_HIRE)
++    return_reason = models.CharField(max_length=20, choices=ReturnReason.choices, blank=True)
++    return_condition = models.CharField(max_length=10, choices=Condition.choices, blank=True)
++    notes = models.TextField(blank=True)
++
++    class Meta:
++        ordering = ["-issued_on", "-id"]
++        constraints = [models.UniqueConstraint(
++            fields=["asset"], condition=Q(returned_on__isnull=True),
++            name="one_open_allocation_per_asset")]
++
++    @property
++    def is_open(self):
++        return self.returned_on is None
++
++    def close(self, on, reason, condition):
++        if not self.is_open:
++            raise DomainError("This allocation is already closed.")
++        if on < self.issued_on:
++            raise DomainError("Return date can't be before the issue date.")
++        self.returned_on, self.return_reason, self.return_condition = on, reason, condition
+diff --git a/backend/apps/itops/models/asset.py b/backend/apps/itops/models/asset.py
+new file mode 100644
+index 0000000..7b0597a
+--- /dev/null
++++ b/backend/apps/itops/models/asset.py
+@@ -0,0 +1,71 @@
++from django.conf import settings
++from django.db import models
++
++from ..exceptions import InvalidTransition
++
++
++class Asset(models.Model):
++    class Type(models.TextChoices):
++        LAPTOP = "laptop", "Laptop"
++        DESKTOP = "desktop", "Desktop"
++        MONITOR = "monitor", "Monitor"
++        PHONE = "phone", "Phone"
++        CHARGER = "charger", "Charger"
++        ACCESS_CARD = "access_card", "Access card"
++        PERIPHERAL = "peripheral", "Peripheral"
++        SOFTWARE = "software", "Software licence"
++        OTHER = "other", "Other"
++
++    class Status(models.TextChoices):
++        IN_STOCK = "in_stock", "In stock"
++        ASSIGNED = "assigned", "Assigned"
++        BROKEN = "broken", "Broken"
++        REPAIR = "repair", "In repair"
++        RETIRED = "retired", "Retired"
++
++    # The only moves an asset may make. Retired is final.
++    TRANSITIONS = {
++        "in_stock": {"assigned", "broken", "retired"},
++        "assigned": {"in_stock", "broken"},          # in_stock = handed back
++        "broken": {"repair", "assigned", "in_stock", "retired"},
++        "repair": {"broken", "assigned", "in_stock", "retired"},
++        "retired": set(),
++    }
++
++    tag = models.CharField(max_length=30, unique=True)  # e.g. LAPT-26H69G3
++    name = models.CharField(max_length=120)
++    type = models.CharField(max_length=20, choices=Type.choices)
++    serial_number = models.CharField(max_length=100, blank=True)
++    status = models.CharField(max_length=20, choices=Status.choices, default=Status.IN_STOCK)
++    # Current holder. Only AllocationService changes this; history lives in Allocation.
++    assigned_to = models.ForeignKey(
++        settings.AUTH_USER_MODEL, null=True, blank=True,
++        on_delete=models.SET_NULL, related_name="it_assets",
++    )
++    issued_on = models.DateField(null=True, blank=True)
++    purchased_on = models.DateField(null=True, blank=True)
++    warranty_until = models.DateField(null=True, blank=True)
++    notes = models.TextField(blank=True)
++
++    class Meta:
++        ordering = ["tag"]
++
++    def __str__(self):
++        return f"{self.tag} - {self.name}"
++
++    @property
++    def is_held(self):
++        return self.assigned_to_id is not None
++
++    def move_to(self, status):
++        if status == self.status:
++            return
++        if status not in self.TRANSITIONS[self.status]:
++            raise InvalidTransition(
++                f"{self.tag} can't go from {self.get_status_display()} "
++                f"to {self.Status(status).label}.")
++        self.status = status
++
++    def settled_status(self):
++        """Where a working asset belongs: with its holder, or back in stock."""
++        return self.Status.ASSIGNED if self.is_held else self.Status.IN_STOCK
+diff --git a/backend/apps/itops/models/incident.py b/backend/apps/itops/models/incident.py
+new file mode 100644
+index 0000000..7b3a2f2
+--- /dev/null
++++ b/backend/apps/itops/models/incident.py
+@@ -0,0 +1,44 @@
++from django.conf import settings
++from django.db import models
++
++from ..exceptions import DomainError
++from .asset import Asset
++
++
++class Incident(models.Model):
++    """A breakage. holder = who had the asset when it broke."""
++
++    class Outcome(models.TextChoices):
++        REPAIRED = "repaired", "Repaired"
++        REPLACED = "replaced", "Replaced"
++        WRITTEN_OFF = "written_off", "Written off"
++
++    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="incidents")
++    holder = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
++                               on_delete=models.SET_NULL, related_name="it_incidents")
++    broken_on = models.DateField()
++    reason = models.TextField()
++    resolved_on = models.DateField(null=True, blank=True)
++    outcome = models.CharField(max_length=15, choices=Outcome.choices, blank=True)
++    resolution = models.TextField(blank=True)
++    replaced_by = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL,
++                                    related_name="replaces")
++    created_at = models.DateTimeField(auto_now_add=True)
++
++    class Meta:
++        ordering = ["-broken_on", "-id"]
++
++    def __str__(self):
++        return f"{self.asset.tag} broke on {self.broken_on}"
++
++    @property
++    def is_open(self):
++        return self.resolved_on is None
++
++    def close(self, on, outcome, note="", replaced_by=None):
++        if not self.is_open:
++            raise DomainError("This breakage is already closed.")
++        if on < self.broken_on:
++            raise DomainError("Resolved date can't be before the date it broke.")
++        self.resolved_on, self.outcome, self.resolution = on, outcome, note
++        self.replaced_by = replaced_by
+diff --git a/backend/apps/itops/models/ticket.py b/backend/apps/itops/models/ticket.py
+new file mode 100644
+index 0000000..c93bbbc
+--- /dev/null
++++ b/backend/apps/itops/models/ticket.py
+@@ -0,0 +1,61 @@
++from django.conf import settings
++from django.db import models
++from django.utils import timezone
++
++from ..exceptions import DomainError
++from .asset import Asset
++
++
++class Ticket(models.Model):
++    class Category(models.TextChoices):
++        HARDWARE = "hardware", "Hardware"
++        SOFTWARE = "software", "Software"
++        ACCESS = "access", "Access"
++        OTHER = "other", "Other"
++
++    class Priority(models.TextChoices):
++        LOW = "low", "Low"
++        MEDIUM = "medium", "Medium"
++        HIGH = "high", "High"
++
++    class Status(models.TextChoices):
++        OPEN = "open", "Open"
++        IN_PROGRESS = "in_progress", "In progress"
++        RESOLVED = "resolved", "Resolved"
++
++    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
++                                 related_name="it_tickets")
++    assignee = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
++                                 on_delete=models.SET_NULL, related_name="it_assigned_tickets")
++    asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL,
++                              related_name="tickets")
++    category = models.CharField(max_length=10, choices=Category.choices)
++    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
++    status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN)
++    title = models.CharField(max_length=150)
++    description = models.TextField()
++    resolution = models.TextField(blank=True)
++    created_at = models.DateTimeField(auto_now_add=True)
++    updated_at = models.DateTimeField(auto_now=True)
++    resolved_at = models.DateTimeField(null=True, blank=True)
++
++    class Meta:
++        ordering = ["-created_at"]
++
++    def __str__(self):
++        return f"#{self.pk} {self.title}"
++
++    def claim(self, agent):
++        if self.status == self.Status.RESOLVED:
++            raise DomainError("This ticket is resolved. Reopen it first.")
++        self.assignee, self.status = agent, self.Status.IN_PROGRESS
++
++    def resolve(self, note=""):
++        if self.status == self.Status.RESOLVED:
++            raise DomainError("This ticket is already resolved.")
++        self.status, self.resolution, self.resolved_at = self.Status.RESOLVED, note, timezone.now()
++
++    def reopen(self):
++        if self.status != self.Status.RESOLVED:
++            raise DomainError("Only resolved tickets can be reopened.")
++        self.status, self.resolved_at = self.Status.OPEN, None
+diff --git a/backend/apps/itops/serializers/__init__.py b/backend/apps/itops/serializers/__init__.py
+new file mode 100644
+index 0000000..4907525
+--- /dev/null
++++ b/backend/apps/itops/serializers/__init__.py
+@@ -0,0 +1,19 @@
++"""API input and output shapes."""
++from .asset import AssetSerializer
++from .allocation import AllocationSerializer, IssueInput, OffboardInput, ReturnInput
++from .incident import IncidentSerializer, ReplaceInput, ReportInput, ResolveInput
++from .ticket import NoteInput, TicketSerializer
++
++__all__ = [
++    "AllocationSerializer",
++    "AssetSerializer",
++    "IncidentSerializer",
++    "IssueInput",
++    "NoteInput",
++    "OffboardInput",
++    "ReplaceInput",
++    "ReportInput",
++    "ResolveInput",
++    "ReturnInput",
++    "TicketSerializer",
++]
+diff --git a/backend/apps/itops/serializers/allocation.py b/backend/apps/itops/serializers/allocation.py
+new file mode 100644
+index 0000000..76b402a
+--- /dev/null
++++ b/backend/apps/itops/serializers/allocation.py
+@@ -0,0 +1,43 @@
++from django.contrib.auth import get_user_model
++from rest_framework import serializers
++
++from ..models import Allocation
++from ..services import person_name
++
++User = get_user_model()
++
++
++class AllocationSerializer(serializers.ModelSerializer):
++    asset_tag = serializers.CharField(source="asset.tag", read_only=True)
++    asset_name = serializers.CharField(source="asset.name", read_only=True)
++    user_name = serializers.SerializerMethodField()
++
++    class Meta:
++        model = Allocation
++        fields = "__all__"
++
++    def get_user_name(self, obj):
++        return person_name(obj.user)
++
++
++# Inputs for the workflow endpoints (not tied to a model)
++class IssueInput(serializers.Serializer):
++    user = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(is_active=True))
++    issued_on = serializers.DateField(required=False)
++    reason = serializers.ChoiceField(Allocation.IssueReason.choices,
++                                     default=Allocation.IssueReason.NEW_HIRE)
++
++
++class ReturnInput(serializers.Serializer):
++    condition = serializers.ChoiceField(Allocation.Condition.choices,
++                                        default=Allocation.Condition.GOOD)
++    reason = serializers.ChoiceField(Allocation.ReturnReason.choices,
++                                     default=Allocation.ReturnReason.OTHER)
++    returned_on = serializers.DateField(required=False)
++    note = serializers.CharField(required=False, allow_blank=True, default="")
++
++
++class OffboardInput(serializers.Serializer):
++    returns = serializers.DictField(child=serializers.ChoiceField(Allocation.Condition.choices))
++    returned_on = serializers.DateField(required=False)
++    deactivate = serializers.BooleanField(default=False)
+diff --git a/backend/apps/itops/serializers/asset.py b/backend/apps/itops/serializers/asset.py
+new file mode 100644
+index 0000000..5d55d49
+--- /dev/null
++++ b/backend/apps/itops/serializers/asset.py
+@@ -0,0 +1,23 @@
++from rest_framework import serializers
++
++from ..models import Asset
++from ..services import person_name
++
++
++class AssetSerializer(serializers.ModelSerializer):
++    holder_name = serializers.SerializerMethodField()
++    open_incident = serializers.SerializerMethodField()
++
++    class Meta:
++        model = Asset
++        fields = "__all__"
++        read_only_fields = ["status", "assigned_to", "issued_on"]  # changed via the desk only
++
++    def get_holder_name(self, obj):
++        return person_name(obj.assigned_to)
++
++    def get_open_incident(self, obj):
++        rows = getattr(obj, "open_incidents", None)
++        if rows is None:
++            rows = list(obj.incidents.filter(resolved_on__isnull=True))
++        return rows[0].id if rows else None
+diff --git a/backend/apps/itops/serializers/incident.py b/backend/apps/itops/serializers/incident.py
+new file mode 100644
+index 0000000..25089e9
+--- /dev/null
++++ b/backend/apps/itops/serializers/incident.py
+@@ -0,0 +1,33 @@
++from rest_framework import serializers
++
++from ..models import Asset, Incident
++from ..services import person_name
++
++
++class IncidentSerializer(serializers.ModelSerializer):
++    asset_tag = serializers.CharField(source="asset.tag", read_only=True)
++    asset_type = serializers.CharField(source="asset.type", read_only=True)
++    holder_name = serializers.SerializerMethodField()
++    replaced_by_tag = serializers.CharField(source="replaced_by.tag", read_only=True, default=None)
++
++    class Meta:
++        model = Incident
++        fields = "__all__"
++
++    def get_holder_name(self, obj):
++        return person_name(obj.holder)
++
++
++class ReportInput(serializers.Serializer):
++    asset = serializers.PrimaryKeyRelatedField(queryset=Asset.objects.all())
++    broken_on = serializers.DateField()
++    reason = serializers.CharField()
++
++
++class ResolveInput(serializers.Serializer):
++    resolved_on = serializers.DateField(required=False)
++    resolution = serializers.CharField(required=False, allow_blank=True, default="")
++
++
++class ReplaceInput(ResolveInput):
++    replacement = serializers.PrimaryKeyRelatedField(queryset=Asset.objects.all())
+diff --git a/backend/apps/itops/serializers/ticket.py b/backend/apps/itops/serializers/ticket.py
+new file mode 100644
+index 0000000..3b8b786
+--- /dev/null
++++ b/backend/apps/itops/serializers/ticket.py
+@@ -0,0 +1,31 @@
++from rest_framework import serializers
++
++from ..models import Ticket
++from ..services import person_name
++
++
++class TicketSerializer(serializers.ModelSerializer):
++    reporter_name = serializers.SerializerMethodField()
++    assignee_name = serializers.SerializerMethodField()
++    asset_tag = serializers.CharField(source="asset.tag", read_only=True, default=None)
++
++    class Meta:
++        model = Ticket
++        fields = "__all__"
++        read_only_fields = ["reporter", "assignee", "status", "resolution", "resolved_at"]
++
++    def get_reporter_name(self, obj):
++        return person_name(obj.reporter)
++
++    def get_assignee_name(self, obj):
++        return person_name(obj.assignee)
++
++    def validate_asset(self, asset):
++        user = self.context["request"].user
++        if asset and not user.is_staff and asset.assigned_to_id != user.id:
++            raise serializers.ValidationError("That asset isn't assigned to you.")
++        return asset
++
++
++class NoteInput(serializers.Serializer):
++    note = serializers.CharField(required=False, allow_blank=True, default="")
+diff --git a/backend/apps/itops/services/__init__.py b/backend/apps/itops/services/__init__.py
+new file mode 100644
+index 0000000..4d52b0f
+--- /dev/null
++++ b/backend/apps/itops/services/__init__.py
+@@ -0,0 +1,14 @@
++"""Workflows. Each class owns one job; AssetDesk composes them into the use cases the API calls."""
++from .people import person_name
++from .allocation import AllocationService
++from .incident import IncidentService
++from .desk import AssetDesk
++from .dashboard import DashboardReport
++
++__all__ = [
++    "AllocationService",
++    "AssetDesk",
++    "DashboardReport",
++    "IncidentService",
++    "person_name",
++]
+diff --git a/backend/apps/itops/services/allocation.py b/backend/apps/itops/services/allocation.py
+new file mode 100644
+index 0000000..7f62121
+--- /dev/null
++++ b/backend/apps/itops/services/allocation.py
+@@ -0,0 +1,41 @@
++from datetime import date
++
++from django.db import transaction
++
++from ..exceptions import DomainError
++from ..models import Allocation, Asset
++from .people import person_name
++
++
++class AllocationService:
++    """Who has what. The only code allowed to change Asset.assigned_to."""
++
++    @transaction.atomic
++    def issue(self, asset, user, on=None, reason=Allocation.IssueReason.NEW_HIRE, notes=""):
++        if asset.status != Asset.Status.IN_STOCK:
++            raise DomainError(f"{asset.tag} can't be issued: it is {asset.get_status_display().lower()}.")
++        if not user.is_active:
++            raise DomainError(f"{person_name(user)} is not an active user.")
++        on = on or date.today()
++        allocation = Allocation.objects.create(
++            asset=asset, user=user, issued_on=on, issue_reason=reason, notes=notes)
++        asset.move_to(Asset.Status.ASSIGNED)
++        asset.assigned_to, asset.issued_on = user, on
++        asset.save()
++        return allocation
++
++    @transaction.atomic
++    def return_asset(self, asset, on=None, reason=Allocation.ReturnReason.OTHER,
++                     condition=Allocation.Condition.GOOD):
++        allocation = asset.allocations.select_for_update().filter(returned_on__isnull=True).first()
++        if not allocation:
++            raise DomainError(f"{asset.tag} isn't with anyone.")
++        if condition == Allocation.Condition.DAMAGED and asset.status == Asset.Status.ASSIGNED:
++            raise DomainError("Report the breakage before returning a damaged asset.")
++        allocation.close(on or date.today(), reason, condition)
++        allocation.save()
++        asset.assigned_to = asset.issued_on = None
++        if asset.status == Asset.Status.ASSIGNED:
++            asset.move_to(Asset.Status.IN_STOCK)
++        asset.save()
++        return allocation
+diff --git a/backend/apps/itops/services/dashboard.py b/backend/apps/itops/services/dashboard.py
+new file mode 100644
+index 0000000..608f804
+--- /dev/null
++++ b/backend/apps/itops/services/dashboard.py
+@@ -0,0 +1,43 @@
++from ..models import Asset, Incident, Ticket
++from .people import person_name
++
++
++class DashboardReport:
++    """Read-only numbers for the IT dashboard."""
++    TRACKED = ("laptop", "charger", "access_card")
++
++    def inventory(self):
++        inv = {t: dict.fromkeys(("total", "in_stock", "assigned", "broken", "repair"), 0)
++               for t in self.TRACKED}
++        for a in Asset.objects.exclude(status=Asset.Status.RETIRED).values("type", "status"):
++            if a["type"] in inv:
++                inv[a["type"]]["total"] += 1
++                inv[a["type"]][a["status"]] += 1
++        return inv
++
++    def open_incidents(self):
++        rows = Incident.objects.filter(resolved_on__isnull=True).select_related("asset", "holder")
++        return [{"id": i.id, "asset_tag": i.asset.tag, "asset_type": i.asset.type,
++                 "holder": person_name(i.holder), "broken_on": i.broken_on, "reason": i.reason}
++                for i in rows]
++
++    def tickets(self):
++        active = Ticket.objects.exclude(status=Ticket.Status.RESOLVED)
++        return {"open": active.filter(status=Ticket.Status.OPEN).count(),
++                "in_progress": active.filter(status=Ticket.Status.IN_PROGRESS).count(),
++                "high": active.filter(priority=Ticket.Priority.HIGH).count()}
++
++    def breakages_by_person(self):
++        people = {}
++        for i in Incident.objects.select_related("holder", "asset"):
++            row = people.setdefault(i.holder_id or 0, {
++                "name": person_name(i.holder) or "Unassigned",
++                "laptop": 0, "charger": 0, "other": 0, "total": 0})
++            row[i.asset.type if i.asset.type in ("laptop", "charger") else "other"] += 1
++            row["total"] += 1
++        return sorted(people.values(), key=lambda r: -r["total"])
++
++    def build(self):
++        return {"inventory": self.inventory(), "tickets": self.tickets(),
++                "open_incidents": self.open_incidents(),
++                "breakages_by_person": self.breakages_by_person()}
+diff --git a/backend/apps/itops/services/desk.py b/backend/apps/itops/services/desk.py
+new file mode 100644
+index 0000000..70fea5e
+--- /dev/null
++++ b/backend/apps/itops/services/desk.py
+@@ -0,0 +1,48 @@
++from datetime import date
++
++from django.db import transaction
++
++from ..exceptions import DomainError
++from ..models import Allocation, Asset
++from .allocation import AllocationService
++from .incident import IncidentService
++
++
++class AssetDesk:
++    """The use cases the IT admin performs. Views talk to this and nothing lower."""
++
++    def __init__(self, allocations=None, incidents=None):
++        self.allocations = allocations or AllocationService()
++        self.incidents = incidents or IncidentService(self.allocations)
++
++    def issue(self, asset, user, on=None, reason=Allocation.IssueReason.NEW_HIRE):
++        return self.allocations.issue(asset, user, on, reason)
++
++    @transaction.atomic
++    def return_asset(self, asset, condition=Allocation.Condition.GOOD, on=None,
++                     reason=Allocation.ReturnReason.OTHER, note=""):
++        """A damaged return is also a breakage, so it lands in the incident log."""
++        if condition == Allocation.Condition.DAMAGED and asset.status == Asset.Status.ASSIGNED:
++            self.incidents.report(asset, on or date.today(), note or "Returned damaged")
++        return self.allocations.return_asset(asset, on, reason, condition)
++
++    def retire(self, asset):
++        if asset.is_held:
++            raise DomainError("Return the asset before retiring it.")
++        asset.move_to(Asset.Status.RETIRED)
++        asset.save()
++        return asset
++
++    @transaction.atomic
++    def offboard(self, user, conditions, on=None, deactivate=False):
++        """Everything the person holds must be accounted for: conditions = {asset_id: condition}."""
++        held = list(Asset.objects.select_for_update().filter(assigned_to=user))
++        missing = [a.tag for a in held if a.id not in conditions]
++        if missing:
++            raise DomainError(f"Not accounted for: {', '.join(missing)}")
++        done = [self.return_asset(a, conditions[a.id], on, Allocation.ReturnReason.OFFBOARDING,
++                                  "Returned damaged at offboarding") for a in held]
++        if deactivate:
++            user.is_active = False
++            user.save(update_fields=["is_active"])
++        return done
+diff --git a/backend/apps/itops/services/incident.py b/backend/apps/itops/services/incident.py
+new file mode 100644
+index 0000000..976d6e1
+--- /dev/null
++++ b/backend/apps/itops/services/incident.py
+@@ -0,0 +1,67 @@
++from datetime import date
++
++from django.db import transaction
++
++from ..exceptions import DomainError
++from ..models import Allocation, Asset, Incident
++
++
++class IncidentService:
++    """Breakages and how they end: repaired, replaced or written off."""
++
++    def __init__(self, allocations):
++        self.allocations = allocations
++
++    @transaction.atomic
++    def report(self, asset, on, reason, holder=None):
++        if on > date.today():
++            raise DomainError("Date broken can't be in the future.")
++        if asset.incidents.filter(resolved_on__isnull=True).exists():
++            raise DomainError(f"{asset.tag} already has an open breakage.")
++        asset.move_to(Asset.Status.BROKEN)  # also rejects retired assets
++        asset.save()
++        return Incident.objects.create(
++            asset=asset, holder=holder or asset.assigned_to, broken_on=on, reason=reason)
++
++    @transaction.atomic
++    def start_repair(self, incident):
++        incident.asset.move_to(Asset.Status.REPAIR)
++        incident.asset.save()
++        return incident
++
++    @transaction.atomic
++    def repair(self, incident, on=None, note=""):
++        asset = incident.asset
++        incident.close(on or date.today(), Incident.Outcome.REPAIRED, note)
++        asset.move_to(asset.settled_status())
++        asset.save()
++        incident.save()
++        return incident
++
++    @transaction.atomic
++    def replace(self, incident, replacement, on=None, note=""):
++        asset, on = incident.asset, on or date.today()
++        if replacement.pk == asset.pk or replacement.type != asset.type:
++            raise DomainError("The replacement must be a different asset of the same type.")
++        holder = asset.assigned_to
++        self._retire(asset, on)
++        if holder:
++            self.allocations.issue(replacement, holder, on, Allocation.IssueReason.REPLACEMENT)
++        incident.close(on, Incident.Outcome.REPLACED, note, replaced_by=replacement)
++        incident.save()
++        return incident
++
++    @transaction.atomic
++    def write_off(self, incident, on=None, note=""):
++        on = on or date.today()
++        self._retire(incident.asset, on)
++        incident.close(on, Incident.Outcome.WRITTEN_OFF, note)
++        incident.save()
++        return incident
++
++    def _retire(self, asset, on):
++        if asset.is_held:
++            self.allocations.return_asset(
++                asset, on, Allocation.ReturnReason.REPLACED, Allocation.Condition.DAMAGED)
++        asset.move_to(Asset.Status.RETIRED)
++        asset.save()
+diff --git a/backend/apps/itops/services/people.py b/backend/apps/itops/services/people.py
+new file mode 100644
+index 0000000..7a4de67
+--- /dev/null
++++ b/backend/apps/itops/services/people.py
+@@ -0,0 +1,2 @@
++def person_name(user):
++    return (user.get_full_name() or user.get_username()) if user else None
+diff --git a/backend/apps/itops/tests/__init__.py b/backend/apps/itops/tests/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/backend/itops/tests.py b/backend/apps/itops/tests/test_api.py
+similarity index 97%
+rename from backend/itops/tests.py
+rename to backend/apps/itops/tests/test_api.py
+index 245938f..436352c 100644
+--- a/backend/itops/tests.py
++++ b/backend/apps/itops/tests/test_api.py
+@@ -3,8 +3,8 @@ from datetime import date
+ from django.contrib.auth import get_user_model
+ from rest_framework.test import APITestCase
+ 
+-from .management.commands.import_assets import Command as ImportAssetsCommand
+-from .models import Asset, Incident, Ticket
++from ..management.commands.import_assets import Command as ImportAssetsCommand
++from ..models import Asset, Incident, Ticket
+ 
+ 
+ class ItOpsApiTests(APITestCase):
+diff --git a/backend/itops/urls.py b/backend/apps/itops/urls.py
+similarity index 100%
+rename from backend/itops/urls.py
+rename to backend/apps/itops/urls.py
+diff --git a/backend/apps/itops/views/__init__.py b/backend/apps/itops/views/__init__.py
+new file mode 100644
+index 0000000..cd51ba9
+--- /dev/null
++++ b/backend/apps/itops/views/__init__.py
+@@ -0,0 +1,16 @@
++"""Thin HTTP layer: validate input, call the desk, return JSON."""
++from .asset import AssetViewSet
++from .allocation import AllocationViewSet
++from .incident import IncidentViewSet
++from .ticket import TicketViewSet
++from .people import PeopleViewSet
++from .dashboard import DashboardView
++
++__all__ = [
++    "AllocationViewSet",
++    "AssetViewSet",
++    "DashboardView",
++    "IncidentViewSet",
++    "PeopleViewSet",
++    "TicketViewSet",
++]
+diff --git a/backend/apps/itops/views/allocation.py b/backend/apps/itops/views/allocation.py
+new file mode 100644
+index 0000000..98e696b
+--- /dev/null
++++ b/backend/apps/itops/views/allocation.py
+@@ -0,0 +1,18 @@
++from rest_framework import viewsets
++
++from .. import serializers as sz
++from ..models import Allocation
++from .common import DomainErrorMixin, IsStaff
++
++
++class AllocationViewSet(DomainErrorMixin, viewsets.ReadOnlyModelViewSet):
++    serializer_class = sz.AllocationSerializer
++    permission_classes = [IsStaff]
++    pagination_class = None
++
++    def get_queryset(self):
++        qs = Allocation.objects.select_related("asset", "user")
++        for param, field in (("asset", "asset_id"), ("user", "user_id")):
++            if self.request.query_params.get(param):
++                qs = qs.filter(**{field: self.request.query_params[param]})
++        return qs
+diff --git a/backend/apps/itops/views/asset.py b/backend/apps/itops/views/asset.py
+new file mode 100644
+index 0000000..947336f
+--- /dev/null
++++ b/backend/apps/itops/views/asset.py
+@@ -0,0 +1,39 @@
++from django.db.models import Prefetch
++from rest_framework import mixins, status, viewsets
++from rest_framework.decorators import action
++from rest_framework.response import Response
++
++from .. import serializers as sz
++from ..models import Asset, Incident
++from .common import DomainErrorMixin, StaffWritesMixin, desk, validated
++
++
++class AssetViewSet(DomainErrorMixin, StaffWritesMixin, mixins.ListModelMixin,
++                   mixins.RetrieveModelMixin, mixins.CreateModelMixin,
++                   mixins.UpdateModelMixin, viewsets.GenericViewSet):
++    serializer_class = sz.AssetSerializer
++    pagination_class = None
++
++    def get_queryset(self):
++        qs = Asset.objects.select_related("assigned_to").prefetch_related(Prefetch(
++            "incidents", queryset=Incident.objects.filter(resolved_on__isnull=True),
++            to_attr="open_incidents"))
++        user = self.request.user
++        return qs if user.is_staff else qs.filter(assigned_to=user)
++
++    @action(detail=True, methods=["post"])
++    def issue(self, request, pk=None):
++        d = validated(sz.IssueInput, request)
++        allocation = desk.issue(self.get_object(), d["user"], d.get("issued_on"), d["reason"])
++        return Response(sz.AllocationSerializer(allocation).data, status=status.HTTP_201_CREATED)
++
++    @action(detail=True, methods=["post"], url_path="return")
++    def give_back(self, request, pk=None):
++        d = validated(sz.ReturnInput, request)
++        allocation = desk.return_asset(self.get_object(), d["condition"], d.get("returned_on"),
++                                       d["reason"], d["note"])
++        return Response(sz.AllocationSerializer(allocation).data)
++
++    @action(detail=True, methods=["post"])
++    def retire(self, request, pk=None):
++        return Response(sz.AssetSerializer(desk.retire(self.get_object())).data)
+diff --git a/backend/apps/itops/views/common.py b/backend/apps/itops/views/common.py
+new file mode 100644
+index 0000000..19f5d68
+--- /dev/null
++++ b/backend/apps/itops/views/common.py
+@@ -0,0 +1,32 @@
++"""Pieces shared by the views."""
++from rest_framework import permissions
++from rest_framework.exceptions import ValidationError
++
++from ..exceptions import DomainError
++from ..services import AssetDesk
++
++desk = AssetDesk()
++IsStaff = permissions.IsAdminUser
++
++
++def validated(serializer_class, request):
++    s = serializer_class(data=request.data)
++    s.is_valid(raise_exception=True)
++    return s.validated_data
++
++
++class DomainErrorMixin:
++    """Turns broken business rules into clean 400 responses."""
++
++    def handle_exception(self, exc):
++        if isinstance(exc, DomainError):
++            exc = ValidationError({"detail": [str(exc)]})
++        return super().handle_exception(exc)
++
++
++class StaffWritesMixin:
++    """Anyone signed in can read (get_queryset limits what); only IT staff can change things."""
++
++    def get_permissions(self):
++        read = self.action in ("list", "retrieve")
++        return [permissions.IsAuthenticated() if read else IsStaff()]
+diff --git a/backend/apps/itops/views/dashboard.py b/backend/apps/itops/views/dashboard.py
+new file mode 100644
+index 0000000..ed4e8ad
+--- /dev/null
++++ b/backend/apps/itops/views/dashboard.py
+@@ -0,0 +1,12 @@
++from rest_framework.response import Response
++from rest_framework.views import APIView
++
++from ..services import DashboardReport
++from .common import DomainErrorMixin, IsStaff
++
++
++class DashboardView(DomainErrorMixin, APIView):
++    permission_classes = [IsStaff]
++
++    def get(self, request):
++        return Response(DashboardReport().build())
+diff --git a/backend/apps/itops/views/incident.py b/backend/apps/itops/views/incident.py
+new file mode 100644
+index 0000000..ef4668d
+--- /dev/null
++++ b/backend/apps/itops/views/incident.py
+@@ -0,0 +1,43 @@
++from rest_framework import mixins, status, viewsets
++from rest_framework.decorators import action
++from rest_framework.response import Response
++
++from .. import serializers as sz
++from ..models import Incident
++from .common import DomainErrorMixin, IsStaff, desk, validated
++
++
++class IncidentViewSet(DomainErrorMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
++                      viewsets.GenericViewSet):
++    serializer_class = sz.IncidentSerializer
++    permission_classes = [IsStaff]
++    pagination_class = None
++    queryset = Incident.objects.select_related("asset", "holder", "replaced_by")
++
++    def create(self, request):
++        d = validated(sz.ReportInput, request)
++        incident = desk.incidents.report(d["asset"], d["broken_on"], d["reason"])
++        return Response(self.get_serializer(incident).data, status=status.HTTP_201_CREATED)
++
++    def _respond(self, incident):
++        return Response(self.get_serializer(incident).data)
++
++    @action(detail=True, methods=["post"])
++    def start_repair(self, request, pk=None):
++        return self._respond(desk.incidents.start_repair(self.get_object()))
++
++    @action(detail=True, methods=["post"])
++    def repair(self, request, pk=None):
++        d = validated(sz.ResolveInput, request)
++        return self._respond(desk.incidents.repair(self.get_object(), d.get("resolved_on"), d["resolution"]))
++
++    @action(detail=True, methods=["post"])
++    def replace(self, request, pk=None):
++        d = validated(sz.ReplaceInput, request)
++        return self._respond(desk.incidents.replace(
++            self.get_object(), d["replacement"], d.get("resolved_on"), d["resolution"]))
++
++    @action(detail=True, methods=["post"])
++    def write_off(self, request, pk=None):
++        d = validated(sz.ResolveInput, request)
++        return self._respond(desk.incidents.write_off(self.get_object(), d.get("resolved_on"), d["resolution"]))
+diff --git a/backend/apps/itops/views/people.py b/backend/apps/itops/views/people.py
+new file mode 100644
+index 0000000..a6a7923
+--- /dev/null
++++ b/backend/apps/itops/views/people.py
+@@ -0,0 +1,32 @@
++from django.contrib.auth import get_user_model
++from django.shortcuts import get_object_or_404
++from rest_framework import viewsets
++from rest_framework.decorators import action
++from rest_framework.response import Response
++
++from .. import serializers as sz
++from ..models import Ticket
++from ..services import person_name
++from .common import DomainErrorMixin, IsStaff, desk, validated
++
++User = get_user_model()
++
++
++class PeopleViewSet(DomainErrorMixin, viewsets.ViewSet):
++    permission_classes = [IsStaff]
++
++    def list(self, request):
++        users = User.objects.filter(is_active=True).prefetch_related("it_assets")
++        return Response([{
++            "id": u.id, "name": person_name(u), "email": u.email,
++            "assets": sz.AssetSerializer(u.it_assets.all(), many=True).data,
++            "open_tickets": u.it_tickets.exclude(status=Ticket.Status.RESOLVED).count(),
++        } for u in users])
++
++    @action(detail=True, methods=["post"])
++    def offboard(self, request, pk=None):
++        user = get_object_or_404(User, pk=pk)
++        d = validated(sz.OffboardInput, request)
++        done = desk.offboard(user, {int(k): v for k, v in d["returns"].items()},
++                             d.get("returned_on"), d["deactivate"])
++        return Response(sz.AllocationSerializer(done, many=True).data)
+diff --git a/backend/apps/itops/views/ticket.py b/backend/apps/itops/views/ticket.py
+new file mode 100644
+index 0000000..b8d71c3
+--- /dev/null
++++ b/backend/apps/itops/views/ticket.py
+@@ -0,0 +1,47 @@
++from rest_framework import mixins, permissions, viewsets
++from rest_framework.decorators import action
++from rest_framework.response import Response
++
++from .. import serializers as sz
++from ..models import Ticket
++from .common import DomainErrorMixin, IsStaff, validated
++
++
++class TicketViewSet(DomainErrorMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
++                    mixins.CreateModelMixin, viewsets.GenericViewSet):
++    serializer_class = sz.TicketSerializer
++    pagination_class = None
++
++    def get_permissions(self):
++        staff_only = self.action in ("claim", "resolve", "reopen")
++        return [IsStaff() if staff_only else permissions.IsAuthenticated()]
++
++    def get_queryset(self):
++        qs = Ticket.objects.select_related("reporter", "assignee", "asset")
++        user = self.request.user
++        return qs if user.is_staff else qs.filter(reporter=user)
++
++    def perform_create(self, serializer):
++        serializer.save(reporter=self.request.user)
++
++    def _save(self, ticket):
++        ticket.save()
++        return Response(self.get_serializer(ticket).data)
++
++    @action(detail=True, methods=["post"])
++    def claim(self, request, pk=None):
++        ticket = self.get_object()
++        ticket.claim(request.user)
++        return self._save(ticket)
++
++    @action(detail=True, methods=["post"])
++    def resolve(self, request, pk=None):
++        ticket = self.get_object()
++        ticket.resolve(validated(sz.NoteInput, request)["note"])
++        return self._save(ticket)
++
++    @action(detail=True, methods=["post"])
++    def reopen(self, request, pk=None):
++        ticket = self.get_object()
++        ticket.reopen()
++        return self._save(ticket)
+diff --git a/backend/config/settings.py b/backend/config/settings.py
+index 0628920..0c38134 100644
+--- a/backend/config/settings.py
++++ b/backend/config/settings.py
+@@ -27,7 +27,7 @@ INSTALLED_APPS = [
+     "django.contrib.staticfiles",
+     "rest_framework",
+     "apps.staff_calendar",
+-    "itops",
++    "apps.itops",
+ ]
+ 
+ MIDDLEWARE = [
+diff --git a/backend/config/urls.py b/backend/config/urls.py
+index 34e24c9..eb78705 100644
+--- a/backend/config/urls.py
++++ b/backend/config/urls.py
+@@ -4,5 +4,5 @@ from django.urls import include, path
+ urlpatterns = [
+     path("admin/", admin.site.urls),
+     path("api/", include("apps.staff_calendar.urls")),
+-    path("api/it/", include("itops.urls")),
++    path("api/it/", include("apps.itops.urls")),
+ ]
+diff --git a/backend/itops/models.py b/backend/itops/models.py
+deleted file mode 100644
+index 6035a1b..0000000
+--- a/backend/itops/models.py
++++ /dev/null
+@@ -1,218 +0,0 @@
+-"""Entities. Each one protects its own rules; multi-step workflows live in services.py."""
+-from datetime import date
+-
+-from django.conf import settings
+-from django.db import models
+-from django.db.models import Q
+-from django.utils import timezone
+-
+-from .exceptions import DomainError, InvalidTransition
+-
+-
+-class Asset(models.Model):
+-    class Type(models.TextChoices):
+-        LAPTOP = "laptop", "Laptop"
+-        DESKTOP = "desktop", "Desktop"
+-        MONITOR = "monitor", "Monitor"
+-        PHONE = "phone", "Phone"
+-        CHARGER = "charger", "Charger"
+-        ACCESS_CARD = "access_card", "Access card"
+-        PERIPHERAL = "peripheral", "Peripheral"
+-        SOFTWARE = "software", "Software licence"
+-        OTHER = "other", "Other"
+-
+-    class Status(models.TextChoices):
+-        IN_STOCK = "in_stock", "In stock"
+-        ASSIGNED = "assigned", "Assigned"
+-        BROKEN = "broken", "Broken"
+-        REPAIR = "repair", "In repair"
+-        RETIRED = "retired", "Retired"
+-
+-    # The only moves an asset may make. Retired is final.
+-    TRANSITIONS = {
+-        "in_stock": {"assigned", "broken", "retired"},
+-        "assigned": {"in_stock", "broken"},          # in_stock = handed back
+-        "broken": {"repair", "assigned", "in_stock", "retired"},
+-        "repair": {"broken", "assigned", "in_stock", "retired"},
+-        "retired": set(),
+-    }
+-
+-    tag = models.CharField(max_length=30, unique=True)  # e.g. LAPT-26H69G3
+-    name = models.CharField(max_length=120)
+-    type = models.CharField(max_length=20, choices=Type.choices)
+-    serial_number = models.CharField(max_length=100, blank=True)
+-    status = models.CharField(max_length=20, choices=Status.choices, default=Status.IN_STOCK)
+-    # Current holder. Only AllocationService changes this; history lives in Allocation.
+-    assigned_to = models.ForeignKey(
+-        settings.AUTH_USER_MODEL, null=True, blank=True,
+-        on_delete=models.SET_NULL, related_name="it_assets",
+-    )
+-    issued_on = models.DateField(null=True, blank=True)
+-    purchased_on = models.DateField(null=True, blank=True)
+-    warranty_until = models.DateField(null=True, blank=True)
+-    notes = models.TextField(blank=True)
+-
+-    class Meta:
+-        ordering = ["tag"]
+-
+-    def __str__(self):
+-        return f"{self.tag} - {self.name}"
+-
+-    @property
+-    def is_held(self):
+-        return self.assigned_to_id is not None
+-
+-    def move_to(self, status):
+-        if status == self.status:
+-            return
+-        if status not in self.TRANSITIONS[self.status]:
+-            raise InvalidTransition(
+-                f"{self.tag} can't go from {self.get_status_display()} "
+-                f"to {self.Status(status).label}.")
+-        self.status = status
+-
+-    def settled_status(self):
+-        """Where a working asset belongs: with its holder, or back in stock."""
+-        return self.Status.ASSIGNED if self.is_held else self.Status.IN_STOCK
+-
+-
+-class Allocation(models.Model):
+-    """One loan of an asset to a person, from issue to return."""
+-
+-    class IssueReason(models.TextChoices):
+-        NEW_HIRE = "new_hire", "New hire"
+-        REPLACEMENT = "replacement", "Replacement"
+-        TRANSFER = "transfer", "Transfer"
+-        OTHER = "other", "Other"
+-
+-    class ReturnReason(models.TextChoices):
+-        OFFBOARDING = "offboarding", "Offboarding"
+-        REPLACED = "replaced", "Replaced"
+-        TRANSFER = "transfer", "Transfer"
+-        OTHER = "other", "Other"
+-
+-    class Condition(models.TextChoices):
+-        GOOD = "good", "Good"
+-        DAMAGED = "damaged", "Damaged"
+-
+-    asset = models.ForeignKey(Asset, on_delete=models.PROTECT, related_name="allocations")
+-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+-                             related_name="it_allocations")
+-    issued_on = models.DateField()
+-    returned_on = models.DateField(null=True, blank=True)
+-    issue_reason = models.CharField(max_length=20, choices=IssueReason.choices,
+-                                    default=IssueReason.NEW_HIRE)
+-    return_reason = models.CharField(max_length=20, choices=ReturnReason.choices, blank=True)
+-    return_condition = models.CharField(max_length=10, choices=Condition.choices, blank=True)
+-    notes = models.TextField(blank=True)
+-
+-    class Meta:
+-        ordering = ["-issued_on", "-id"]
+-        constraints = [models.UniqueConstraint(
+-            fields=["asset"], condition=Q(returned_on__isnull=True),
+-            name="one_open_allocation_per_asset")]
+-
+-    @property
+-    def is_open(self):
+-        return self.returned_on is None
+-
+-    def close(self, on, reason, condition):
+-        if not self.is_open:
+-            raise DomainError("This allocation is already closed.")
+-        if on < self.issued_on:
+-            raise DomainError("Return date can't be before the issue date.")
+-        self.returned_on, self.return_reason, self.return_condition = on, reason, condition
+-
+-
+-class Incident(models.Model):
+-    """A breakage. holder = who had the asset when it broke."""
+-
+-    class Outcome(models.TextChoices):
+-        REPAIRED = "repaired", "Repaired"
+-        REPLACED = "replaced", "Replaced"
+-        WRITTEN_OFF = "written_off", "Written off"
+-
+-    asset = models.ForeignKey(Asset, on_delete=models.CASCADE, related_name="incidents")
+-    holder = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+-                               on_delete=models.SET_NULL, related_name="it_incidents")
+-    broken_on = models.DateField()
+-    reason = models.TextField()
+-    resolved_on = models.DateField(null=True, blank=True)
+-    outcome = models.CharField(max_length=15, choices=Outcome.choices, blank=True)
+-    resolution = models.TextField(blank=True)
+-    replaced_by = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL,
+-                                    related_name="replaces")
+-    created_at = models.DateTimeField(auto_now_add=True)
+-
+-    class Meta:
+-        ordering = ["-broken_on", "-id"]
+-
+-    def __str__(self):
+-        return f"{self.asset.tag} broke on {self.broken_on}"
+-
+-    @property
+-    def is_open(self):
+-        return self.resolved_on is None
+-
+-    def close(self, on, outcome, note="", replaced_by=None):
+-        if not self.is_open:
+-            raise DomainError("This breakage is already closed.")
+-        if on < self.broken_on:
+-            raise DomainError("Resolved date can't be before the date it broke.")
+-        self.resolved_on, self.outcome, self.resolution = on, outcome, note
+-        self.replaced_by = replaced_by
+-
+-
+-class Ticket(models.Model):
+-    class Category(models.TextChoices):
+-        HARDWARE = "hardware", "Hardware"
+-        SOFTWARE = "software", "Software"
+-        ACCESS = "access", "Access"
+-        OTHER = "other", "Other"
+-
+-    class Priority(models.TextChoices):
+-        LOW = "low", "Low"
+-        MEDIUM = "medium", "Medium"
+-        HIGH = "high", "High"
+-
+-    class Status(models.TextChoices):
+-        OPEN = "open", "Open"
+-        IN_PROGRESS = "in_progress", "In progress"
+-        RESOLVED = "resolved", "Resolved"
+-
+-    reporter = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+-                                 related_name="it_tickets")
+-    assignee = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+-                                 on_delete=models.SET_NULL, related_name="it_assigned_tickets")
+-    asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL,
+-                              related_name="tickets")
+-    category = models.CharField(max_length=10, choices=Category.choices)
+-    priority = models.CharField(max_length=10, choices=Priority.choices, default=Priority.MEDIUM)
+-    status = models.CharField(max_length=15, choices=Status.choices, default=Status.OPEN)
+-    title = models.CharField(max_length=150)
+-    description = models.TextField()
+-    resolution = models.TextField(blank=True)
+-    created_at = models.DateTimeField(auto_now_add=True)
+-    updated_at = models.DateTimeField(auto_now=True)
+-    resolved_at = models.DateTimeField(null=True, blank=True)
+-
+-    class Meta:
+-        ordering = ["-created_at"]
+-
+-    def __str__(self):
+-        return f"#{self.pk} {self.title}"
+-
+-    def claim(self, agent):
+-        if self.status == self.Status.RESOLVED:
+-            raise DomainError("This ticket is resolved. Reopen it first.")
+-        self.assignee, self.status = agent, self.Status.IN_PROGRESS
+-
+-    def resolve(self, note=""):
+-        if self.status == self.Status.RESOLVED:
+-            raise DomainError("This ticket is already resolved.")
+-        self.status, self.resolution, self.resolved_at = self.Status.RESOLVED, note, timezone.now()
+-
+-    def reopen(self):
+-        if self.status != self.Status.RESOLVED:
+-            raise DomainError("Only resolved tickets can be reopened.")
+-        self.status, self.resolved_at = self.Status.OPEN, None
+diff --git a/backend/itops/serializers.py b/backend/itops/serializers.py
+deleted file mode 100644
+index 9dc6edc..0000000
+--- a/backend/itops/serializers.py
++++ /dev/null
+@@ -1,118 +0,0 @@
+-from django.contrib.auth import get_user_model
+-from rest_framework import serializers
+-
+-from .models import Allocation, Asset, Incident, Ticket
+-from .services import person_name
+-
+-User = get_user_model()
+-
+-
+-class AssetSerializer(serializers.ModelSerializer):
+-    holder_name = serializers.SerializerMethodField()
+-    open_incident = serializers.SerializerMethodField()
+-
+-    class Meta:
+-        model = Asset
+-        fields = "__all__"
+-        read_only_fields = ["status", "assigned_to", "issued_on"]  # changed via the desk only
+-
+-    def get_holder_name(self, obj):
+-        return person_name(obj.assigned_to)
+-
+-    def get_open_incident(self, obj):
+-        rows = getattr(obj, "open_incidents", None)
+-        if rows is None:
+-            rows = list(obj.incidents.filter(resolved_on__isnull=True))
+-        return rows[0].id if rows else None
+-
+-
+-class AllocationSerializer(serializers.ModelSerializer):
+-    asset_tag = serializers.CharField(source="asset.tag", read_only=True)
+-    asset_name = serializers.CharField(source="asset.name", read_only=True)
+-    user_name = serializers.SerializerMethodField()
+-
+-    class Meta:
+-        model = Allocation
+-        fields = "__all__"
+-
+-    def get_user_name(self, obj):
+-        return person_name(obj.user)
+-
+-
+-class IncidentSerializer(serializers.ModelSerializer):
+-    asset_tag = serializers.CharField(source="asset.tag", read_only=True)
+-    asset_type = serializers.CharField(source="asset.type", read_only=True)
+-    holder_name = serializers.SerializerMethodField()
+-    replaced_by_tag = serializers.CharField(source="replaced_by.tag", read_only=True, default=None)
+-
+-    class Meta:
+-        model = Incident
+-        fields = "__all__"
+-
+-    def get_holder_name(self, obj):
+-        return person_name(obj.holder)
+-
+-
+-class TicketSerializer(serializers.ModelSerializer):
+-    reporter_name = serializers.SerializerMethodField()
+-    assignee_name = serializers.SerializerMethodField()
+-    asset_tag = serializers.CharField(source="asset.tag", read_only=True, default=None)
+-
+-    class Meta:
+-        model = Ticket
+-        fields = "__all__"
+-        read_only_fields = ["reporter", "assignee", "status", "resolution", "resolved_at"]
+-
+-    def get_reporter_name(self, obj):
+-        return person_name(obj.reporter)
+-
+-    def get_assignee_name(self, obj):
+-        return person_name(obj.assignee)
+-
+-    def validate_asset(self, asset):
+-        user = self.context["request"].user
+-        if asset and not user.is_staff and asset.assigned_to_id != user.id:
+-            raise serializers.ValidationError("That asset isn't assigned to you.")
+-        return asset
+-
+-
+-# Inputs for the workflow endpoints (not tied to a model)
+-class IssueInput(serializers.Serializer):
+-    user = serializers.PrimaryKeyRelatedField(queryset=User.objects.filter(is_active=True))
+-    issued_on = serializers.DateField(required=False)
+-    reason = serializers.ChoiceField(Allocation.IssueReason.choices,
+-                                     default=Allocation.IssueReason.NEW_HIRE)
+-
+-
+-class ReturnInput(serializers.Serializer):
+-    condition = serializers.ChoiceField(Allocation.Condition.choices,
+-                                        default=Allocation.Condition.GOOD)
+-    reason = serializers.ChoiceField(Allocation.ReturnReason.choices,
+-                                     default=Allocation.ReturnReason.OTHER)
+-    returned_on = serializers.DateField(required=False)
+-    note = serializers.CharField(required=False, allow_blank=True, default="")
+-
+-
+-class ReportInput(serializers.Serializer):
+-    asset = serializers.PrimaryKeyRelatedField(queryset=Asset.objects.all())
+-    broken_on = serializers.DateField()
+-    reason = serializers.CharField()
+-
+-
+-class ResolveInput(serializers.Serializer):
+-    resolved_on = serializers.DateField(required=False)
+-    resolution = serializers.CharField(required=False, allow_blank=True, default="")
+-
+-
+-class ReplaceInput(ResolveInput):
+-    replacement = serializers.PrimaryKeyRelatedField(queryset=Asset.objects.all())
+-
+-
+-class OffboardInput(serializers.Serializer):
+-    returns = serializers.DictField(child=serializers.ChoiceField(Allocation.Condition.choices))
+-    returned_on = serializers.DateField(required=False)
+-    deactivate = serializers.BooleanField(default=False)
+-
+-
+-class NoteInput(serializers.Serializer):
+-    note = serializers.CharField(required=False, allow_blank=True, default="")
+diff --git a/backend/itops/services.py b/backend/itops/services.py
+deleted file mode 100644
+index bf3e5f6..0000000
+--- a/backend/itops/services.py
++++ /dev/null
+@@ -1,187 +0,0 @@
+-"""Workflows. Each class owns one job; AssetDesk composes them into the use cases the API calls."""
+-from datetime import date
+-
+-from django.db import transaction
+-
+-from .exceptions import DomainError
+-from .models import Allocation, Asset, Incident, Ticket
+-
+-
+-def person_name(user):
+-    return (user.get_full_name() or user.get_username()) if user else None
+-
+-
+-class AllocationService:
+-    """Who has what. The only code allowed to change Asset.assigned_to."""
+-
+-    @transaction.atomic
+-    def issue(self, asset, user, on=None, reason=Allocation.IssueReason.NEW_HIRE, notes=""):
+-        if asset.status != Asset.Status.IN_STOCK:
+-            raise DomainError(f"{asset.tag} can't be issued: it is {asset.get_status_display().lower()}.")
+-        if not user.is_active:
+-            raise DomainError(f"{person_name(user)} is not an active user.")
+-        on = on or date.today()
+-        allocation = Allocation.objects.create(
+-            asset=asset, user=user, issued_on=on, issue_reason=reason, notes=notes)
+-        asset.move_to(Asset.Status.ASSIGNED)
+-        asset.assigned_to, asset.issued_on = user, on
+-        asset.save()
+-        return allocation
+-
+-    @transaction.atomic
+-    def return_asset(self, asset, on=None, reason=Allocation.ReturnReason.OTHER,
+-                     condition=Allocation.Condition.GOOD):
+-        allocation = asset.allocations.select_for_update().filter(returned_on__isnull=True).first()
+-        if not allocation:
+-            raise DomainError(f"{asset.tag} isn't with anyone.")
+-        if condition == Allocation.Condition.DAMAGED and asset.status == Asset.Status.ASSIGNED:
+-            raise DomainError("Report the breakage before returning a damaged asset.")
+-        allocation.close(on or date.today(), reason, condition)
+-        allocation.save()
+-        asset.assigned_to = asset.issued_on = None
+-        if asset.status == Asset.Status.ASSIGNED:
+-            asset.move_to(Asset.Status.IN_STOCK)
+-        asset.save()
+-        return allocation
+-
+-
+-class IncidentService:
+-    """Breakages and how they end: repaired, replaced or written off."""
+-
+-    def __init__(self, allocations):
+-        self.allocations = allocations
+-
+-    @transaction.atomic
+-    def report(self, asset, on, reason, holder=None):
+-        if on > date.today():
+-            raise DomainError("Date broken can't be in the future.")
+-        if asset.incidents.filter(resolved_on__isnull=True).exists():
+-            raise DomainError(f"{asset.tag} already has an open breakage.")
+-        asset.move_to(Asset.Status.BROKEN)  # also rejects retired assets
+-        asset.save()
+-        return Incident.objects.create(
+-            asset=asset, holder=holder or asset.assigned_to, broken_on=on, reason=reason)
+-
+-    @transaction.atomic
+-    def start_repair(self, incident):
+-        incident.asset.move_to(Asset.Status.REPAIR)
+-        incident.asset.save()
+-        return incident
+-
+-    @transaction.atomic
+-    def repair(self, incident, on=None, note=""):
+-        asset = incident.asset
+-        incident.close(on or date.today(), Incident.Outcome.REPAIRED, note)
+-        asset.move_to(asset.settled_status())
+-        asset.save()
+-        incident.save()
+-        return incident
+-
+-    @transaction.atomic
+-    def replace(self, incident, replacement, on=None, note=""):
+-        asset, on = incident.asset, on or date.today()
+-        if replacement.pk == asset.pk or replacement.type != asset.type:
+-            raise DomainError("The replacement must be a different asset of the same type.")
+-        holder = asset.assigned_to
+-        self._retire(asset, on)
+-        if holder:
+-            self.allocations.issue(replacement, holder, on, Allocation.IssueReason.REPLACEMENT)
+-        incident.close(on, Incident.Outcome.REPLACED, note, replaced_by=replacement)
+-        incident.save()
+-        return incident
+-
+-    @transaction.atomic
+-    def write_off(self, incident, on=None, note=""):
+-        on = on or date.today()
+-        self._retire(incident.asset, on)
+-        incident.close(on, Incident.Outcome.WRITTEN_OFF, note)
+-        incident.save()
+-        return incident
+-
+-    def _retire(self, asset, on):
+-        if asset.is_held:
+-            self.allocations.return_asset(
+-                asset, on, Allocation.ReturnReason.REPLACED, Allocation.Condition.DAMAGED)
+-        asset.move_to(Asset.Status.RETIRED)
+-        asset.save()
+-
+-
+-class AssetDesk:
+-    """The use cases the IT admin performs. Views talk to this and nothing lower."""
+-
+-    def __init__(self, allocations=None, incidents=None):
+-        self.allocations = allocations or AllocationService()
+-        self.incidents = incidents or IncidentService(self.allocations)
+-
+-    def issue(self, asset, user, on=None, reason=Allocation.IssueReason.NEW_HIRE):
+-        return self.allocations.issue(asset, user, on, reason)
+-
+-    @transaction.atomic
+-    def return_asset(self, asset, condition=Allocation.Condition.GOOD, on=None,
+-                     reason=Allocation.ReturnReason.OTHER, note=""):
+-        """A damaged return is also a breakage, so it lands in the incident log."""
+-        if condition == Allocation.Condition.DAMAGED and asset.status == Asset.Status.ASSIGNED:
+-            self.incidents.report(asset, on or date.today(), note or "Returned damaged")
+-        return self.allocations.return_asset(asset, on, reason, condition)
+-
+-    def retire(self, asset):
+-        if asset.is_held:
+-            raise DomainError("Return the asset before retiring it.")
+-        asset.move_to(Asset.Status.RETIRED)
+-        asset.save()
+-        return asset
+-
+-    @transaction.atomic
+-    def offboard(self, user, conditions, on=None, deactivate=False):
+-        """Everything the person holds must be accounted for: conditions = {asset_id: condition}."""
+-        held = list(Asset.objects.select_for_update().filter(assigned_to=user))
+-        missing = [a.tag for a in held if a.id not in conditions]
+-        if missing:
+-            raise DomainError(f"Not accounted for: {', '.join(missing)}")
+-        done = [self.return_asset(a, conditions[a.id], on, Allocation.ReturnReason.OFFBOARDING,
+-                                  "Returned damaged at offboarding") for a in held]
+-        if deactivate:
+-            user.is_active = False
+-            user.save(update_fields=["is_active"])
+-        return done
+-
+-
+-class DashboardReport:
+-    """Read-only numbers for the IT dashboard."""
+-    TRACKED = ("laptop", "charger", "access_card")
+-
+-    def inventory(self):
+-        inv = {t: dict.fromkeys(("total", "in_stock", "assigned", "broken", "repair"), 0)
+-               for t in self.TRACKED}
+-        for a in Asset.objects.exclude(status=Asset.Status.RETIRED).values("type", "status"):
+-            if a["type"] in inv:
+-                inv[a["type"]]["total"] += 1
+-                inv[a["type"]][a["status"]] += 1
+-        return inv
+-
+-    def open_incidents(self):
+-        rows = Incident.objects.filter(resolved_on__isnull=True).select_related("asset", "holder")
+-        return [{"id": i.id, "asset_tag": i.asset.tag, "asset_type": i.asset.type,
+-                 "holder": person_name(i.holder), "broken_on": i.broken_on, "reason": i.reason}
+-                for i in rows]
+-
+-    def tickets(self):
+-        active = Ticket.objects.exclude(status=Ticket.Status.RESOLVED)
+-        return {"open": active.filter(status=Ticket.Status.OPEN).count(),
+-                "in_progress": active.filter(status=Ticket.Status.IN_PROGRESS).count(),
+-                "high": active.filter(priority=Ticket.Priority.HIGH).count()}
+-
+-    def breakages_by_person(self):
+-        people = {}
+-        for i in Incident.objects.select_related("holder", "asset"):
+-            row = people.setdefault(i.holder_id or 0, {
+-                "name": person_name(i.holder) or "Unassigned",
+-                "laptop": 0, "charger": 0, "other": 0, "total": 0})
+-            row[i.asset.type if i.asset.type in ("laptop", "charger") else "other"] += 1
+-            row["total"] += 1
+-        return sorted(people.values(), key=lambda r: -r["total"])
+-
+-    def build(self):
+-        return {"inventory": self.inventory(), "tickets": self.tickets(),
+-                "open_incidents": self.open_incidents(),
+-                "breakages_by_person": self.breakages_by_person()}
+diff --git a/backend/itops/views.py b/backend/itops/views.py
+deleted file mode 100644
+index 1c5b65e..0000000
+--- a/backend/itops/views.py
++++ /dev/null
+@@ -1,188 +0,0 @@
+-"""Thin HTTP layer: validate input, call the desk, return JSON."""
+-from django.contrib.auth import get_user_model
+-from django.db.models import Prefetch
+-from django.shortcuts import get_object_or_404
+-from rest_framework import mixins, permissions, status, viewsets
+-from rest_framework.decorators import action
+-from rest_framework.exceptions import ValidationError
+-from rest_framework.response import Response
+-from rest_framework.views import APIView
+-
+-from .exceptions import DomainError
+-from .models import Allocation, Asset, Incident, Ticket
+-from . import serializers as sz
+-from .services import AssetDesk, DashboardReport, person_name
+-
+-User = get_user_model()
+-desk = AssetDesk()
+-IsStaff = permissions.IsAdminUser
+-
+-
+-def validated(serializer_class, request):
+-    s = serializer_class(data=request.data)
+-    s.is_valid(raise_exception=True)
+-    return s.validated_data
+-
+-
+-class DomainErrorMixin:
+-    """Turns broken business rules into clean 400 responses."""
+-
+-    def handle_exception(self, exc):
+-        if isinstance(exc, DomainError):
+-            exc = ValidationError({"detail": [str(exc)]})
+-        return super().handle_exception(exc)
+-
+-
+-class StaffWritesMixin:
+-    """Anyone signed in can read (get_queryset limits what); only IT staff can change things."""
+-
+-    def get_permissions(self):
+-        read = self.action in ("list", "retrieve")
+-        return [permissions.IsAuthenticated() if read else IsStaff()]
+-
+-
+-class AssetViewSet(DomainErrorMixin, StaffWritesMixin, mixins.ListModelMixin,
+-                   mixins.RetrieveModelMixin, mixins.CreateModelMixin,
+-                   mixins.UpdateModelMixin, viewsets.GenericViewSet):
+-    serializer_class = sz.AssetSerializer
+-    pagination_class = None
+-
+-    def get_queryset(self):
+-        qs = Asset.objects.select_related("assigned_to").prefetch_related(Prefetch(
+-            "incidents", queryset=Incident.objects.filter(resolved_on__isnull=True),
+-            to_attr="open_incidents"))
+-        user = self.request.user
+-        return qs if user.is_staff else qs.filter(assigned_to=user)
+-
+-    @action(detail=True, methods=["post"])
+-    def issue(self, request, pk=None):
+-        d = validated(sz.IssueInput, request)
+-        allocation = desk.issue(self.get_object(), d["user"], d.get("issued_on"), d["reason"])
+-        return Response(sz.AllocationSerializer(allocation).data, status=status.HTTP_201_CREATED)
+-
+-    @action(detail=True, methods=["post"], url_path="return")
+-    def give_back(self, request, pk=None):
+-        d = validated(sz.ReturnInput, request)
+-        allocation = desk.return_asset(self.get_object(), d["condition"], d.get("returned_on"),
+-                                       d["reason"], d["note"])
+-        return Response(sz.AllocationSerializer(allocation).data)
+-
+-    @action(detail=True, methods=["post"])
+-    def retire(self, request, pk=None):
+-        return Response(sz.AssetSerializer(desk.retire(self.get_object())).data)
+-
+-
+-class AllocationViewSet(DomainErrorMixin, viewsets.ReadOnlyModelViewSet):
+-    serializer_class = sz.AllocationSerializer
+-    permission_classes = [IsStaff]
+-    pagination_class = None
+-
+-    def get_queryset(self):
+-        qs = Allocation.objects.select_related("asset", "user")
+-        for param, field in (("asset", "asset_id"), ("user", "user_id")):
+-            if self.request.query_params.get(param):
+-                qs = qs.filter(**{field: self.request.query_params[param]})
+-        return qs
+-
+-
+-class IncidentViewSet(DomainErrorMixin, mixins.ListModelMixin, mixins.CreateModelMixin,
+-                      viewsets.GenericViewSet):
+-    serializer_class = sz.IncidentSerializer
+-    permission_classes = [IsStaff]
+-    pagination_class = None
+-    queryset = Incident.objects.select_related("asset", "holder", "replaced_by")
+-
+-    def create(self, request):
+-        d = validated(sz.ReportInput, request)
+-        incident = desk.incidents.report(d["asset"], d["broken_on"], d["reason"])
+-        return Response(self.get_serializer(incident).data, status=status.HTTP_201_CREATED)
+-
+-    def _respond(self, incident):
+-        return Response(self.get_serializer(incident).data)
+-
+-    @action(detail=True, methods=["post"])
+-    def start_repair(self, request, pk=None):
+-        return self._respond(desk.incidents.start_repair(self.get_object()))
+-
+-    @action(detail=True, methods=["post"])
+-    def repair(self, request, pk=None):
+-        d = validated(sz.ResolveInput, request)
+-        return self._respond(desk.incidents.repair(self.get_object(), d.get("resolved_on"), d["resolution"]))
+-
+-    @action(detail=True, methods=["post"])
+-    def replace(self, request, pk=None):
+-        d = validated(sz.ReplaceInput, request)
+-        return self._respond(desk.incidents.replace(
+-            self.get_object(), d["replacement"], d.get("resolved_on"), d["resolution"]))
+-
+-    @action(detail=True, methods=["post"])
+-    def write_off(self, request, pk=None):
+-        d = validated(sz.ResolveInput, request)
+-        return self._respond(desk.incidents.write_off(self.get_object(), d.get("resolved_on"), d["resolution"]))
+-
+-
+-class TicketViewSet(DomainErrorMixin, mixins.ListModelMixin, mixins.RetrieveModelMixin,
+-                    mixins.CreateModelMixin, viewsets.GenericViewSet):
+-    serializer_class = sz.TicketSerializer
+-    pagination_class = None
+-
+-    def get_permissions(self):
+-        staff_only = self.action in ("claim", "resolve", "reopen")
+-        return [IsStaff() if staff_only else permissions.IsAuthenticated()]
+-
+-    def get_queryset(self):
+-        qs = Ticket.objects.select_related("reporter", "assignee", "asset")
+-        user = self.request.user
+-        return qs if user.is_staff else qs.filter(reporter=user)
+-
+-    def perform_create(self, serializer):
+-        serializer.save(reporter=self.request.user)
+-
+-    def _save(self, ticket):
+-        ticket.save()
+-        return Response(self.get_serializer(ticket).data)
+-
+-    @action(detail=True, methods=["post"])
+-    def claim(self, request, pk=None):
+-        ticket = self.get_object()
+-        ticket.claim(request.user)
+-        return self._save(ticket)
+-
+-    @action(detail=True, methods=["post"])
+-    def resolve(self, request, pk=None):
+-        ticket = self.get_object()
+-        ticket.resolve(validated(sz.NoteInput, request)["note"])
+-        return self._save(ticket)
+-
+-    @action(detail=True, methods=["post"])
+-    def reopen(self, request, pk=None):
+-        ticket = self.get_object()
+-        ticket.reopen()
+-        return self._save(ticket)
+-
+-
+-class PeopleViewSet(DomainErrorMixin, viewsets.ViewSet):
+-    permission_classes = [IsStaff]
+-
+-    def list(self, request):
+-        users = User.objects.filter(is_active=True).prefetch_related("it_assets")
+-        return Response([{
+-            "id": u.id, "name": person_name(u), "email": u.email,
+-            "assets": sz.AssetSerializer(u.it_assets.all(), many=True).data,
+-            "open_tickets": u.it_tickets.exclude(status=Ticket.Status.RESOLVED).count(),
+-        } for u in users])
+-
+-    @action(detail=True, methods=["post"])
+-    def offboard(self, request, pk=None):
+-        user = get_object_or_404(User, pk=pk)
+-        d = validated(sz.OffboardInput, request)
+-        done = desk.offboard(user, {int(k): v for k, v in d["returns"].items()},
+-                             d.get("returned_on"), d["deactivate"])
+-        return Response(sz.AllocationSerializer(done, many=True).data)
+-
+-
+-class DashboardView(DomainErrorMixin, APIView):
+-    permission_classes = [IsStaff]
+-
+-    def get(self, request):
+-        return Response(DashboardReport().build())
+-- 
+2.43.0

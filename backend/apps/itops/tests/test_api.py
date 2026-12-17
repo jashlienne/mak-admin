@@ -3,8 +3,8 @@ from datetime import date
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from .management.commands.import_assets import Command as ImportAssetsCommand
-from .models import Allocation, Asset, Incident, Ticket
+from ..management.commands.import_assets import Command as ImportAssetsCommand
+from ..models import Allocation, Asset, Incident, Ticket
 
 
 class ItOpsApiTests(APITestCase):

@@ -27,7 +27,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "apps.staff_calendar",
-    "itops",
+    "apps.itops",
 ]
 
 MIDDLEWARE = [

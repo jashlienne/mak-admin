@@ -87,7 +87,7 @@ Backend:
 
 ```bat
 backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run
-backend\.venv\Scripts\python.exe backend\manage.py test itops apps.staff_calendar
+backend\.venv\Scripts\python.exe backend\manage.py test apps
 ```
 
 Frontend:

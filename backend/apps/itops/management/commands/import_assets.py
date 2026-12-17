@@ -3,9 +3,9 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from itops.exceptions import DomainError
-from itops.models import Allocation, Asset
-from itops.services import AssetDesk
+from apps.itops.exceptions import DomainError
+from apps.itops.models import Allocation, Asset
+from apps.itops.services import AssetDesk
 
 CURRENT = "Staff & Asset Details"
 RETURNED = "Asset Checklist Returned"

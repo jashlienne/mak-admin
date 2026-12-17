@@ -2,7 +2,7 @@ from datetime import date
 
 from django.core.management.base import BaseCommand
 
-from itops.models import Allocation, Asset
+from apps.itops.models import Allocation, Asset
 
 
 class Command(BaseCommand):
