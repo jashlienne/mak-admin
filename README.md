@@ -67,18 +67,18 @@ Asset status and holder changes should be performed in `/it`, because these acti
 
 ## Asset spreadsheet import
 
-Place the spreadsheet in the project root, then preview and import it:
+Place the spreadsheet in the `data/` folder (create it; it is not committed), then preview and import it:
 
 ```bat
-backend\.venv\Scripts\python.exe backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
-backend\.venv\Scripts\python.exe backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx"
+backend\.venv\Scripts\python.exe backend\manage.py import_assets "data/EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
+backend\.venv\Scripts\python.exe backend\manage.py import_assets "data/EMPLOYEES ASSIGNED ASSET.xlsx"
 ```
 
 On macOS or Linux:
 
 ```sh
-backend/.venv/bin/python backend/manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
-backend/.venv/bin/python backend/manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx"
+backend/.venv/bin/python backend/manage.py import_assets "data/EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
+backend/.venv/bin/python backend/manage.py import_assets "data/EMPLOYEES ASSIGNED ASSET.xlsx"
 ```
 
 ## Development checks
