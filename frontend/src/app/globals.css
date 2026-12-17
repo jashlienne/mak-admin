@@ -3,7 +3,7 @@
    Every page (dashboard, tickets, assets, calendar) uses these
    tokens and classes. Light is the default; dark is switched by
    <html data-theme="dark"> (set by the ThemeToggle).
-   Brand colours: change --accent / --accent-2 and everything follows.
+   Brand colours (all solid, no gradients): change --accent / --accent-2 and everything follows.
    ============================================================ */
 :root {
   color-scheme: light;
@@ -43,11 +43,10 @@ h2 { margin: 28px 0 10px; font-size: 15px; letter-spacing: -.01em; }
 .muted { color: var(--muted); font-size: 13px; }
 
 /* ---------- app shell: top bar shared by every page ---------- */
-.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
-.topbar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); opacity: .85; }
+.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 2px solid var(--accent); }
 .topbar-in { max-width: 1220px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 18px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 16px; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 35%, transparent); }
+.logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 800; font-size: 16px; }
 .brand small { display: block; font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: 0; margin-top: -1px; }
 .nav { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .nav::-webkit-scrollbar { display: none; }
@@ -61,7 +60,7 @@ h2 { margin: 28px 0 10px; font-size: 15px; letter-spacing: -.01em; }
 .pills .pill { margin: 0; }
 .pill.super { background: var(--leave-bg); color: var(--leave); }
 .pill.none { background: var(--other-bg); color: var(--other); }
-.avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 700; }
 
 .page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
 .back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; padding: 4px 10px 4px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 500; transition: color .15s, border-color .15s; }
@@ -147,8 +146,9 @@ tbody tr:hover { background: var(--surface-2); }
 .empty { padding: 56px 16px; text-align: center; color: var(--muted); }
 .empty strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 4px; }
 .banner { padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; background: var(--danger-soft); color: var(--danger); }
-.skeleton { height: 3px; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: slide 1s linear infinite; }
-@keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.skeleton { height: 3px; position: relative; overflow: hidden; background: var(--accent-soft); }
+.skeleton::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: var(--accent); animation: slide 1s linear infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .signin { max-width: 420px; margin: 8vh auto; padding: 32px; text-align: center; }
 .signin h1 { margin-bottom: 8px; }
 
@@ -214,3 +214,4 @@ label.check { flex-direction: row; align-items: center; gap: 8px; font-weight: 5
 .status.warn { background: var(--warn-soft); color: var(--warn); }
 .status.ok { background: var(--leave-bg); color: var(--leave); }
 td:first-child, td.nowrap { white-space: nowrap; }
+td.nowrap, .nowrap { white-space: nowrap; }

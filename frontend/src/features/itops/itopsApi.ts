@@ -1,7 +1,7 @@
 import { ApiClient } from "@/features/calendar/api/ApiClient";
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: unknown;
 };
 
@@ -14,6 +14,8 @@ export function api<T = unknown>(path: string, options: RequestOptions = {}): Pr
       return client.post<T>(endpoint, options.body);
     case "PATCH":
       return client.patch<T>(endpoint, options.body);
+    case "DELETE":
+      return client.delete(endpoint) as Promise<T>;
     default:
       return client.get<T>(endpoint);
   }

@@ -28,6 +28,17 @@ class Asset(models.Model):
         REPAIR = "repair", "In repair"
         RETIRED = "retired", "Retired"
 
+    class RetireReason(models.TextChoices):
+        SOLD = "sold", "Sold"
+        DONATED = "donated", "Donated"
+        RECYCLED = "recycled", "Recycled / e-waste"
+        LOST = "lost", "Lost"
+        STOLEN = "stolen", "Stolen"
+        OBSOLETE = "obsolete", "Obsolete"
+        WRITTEN_OFF = "written_off", "Written off (broken)"
+        REPLACED = "replaced", "Replaced"
+        OTHER = "other", "Other"
+
     # The only moves an asset may make. Retired is final.
     TRANSITIONS = {
         "in_stock": {"assigned", "broken", "retired"},
@@ -51,6 +62,9 @@ class Asset(models.Model):
     purchased_on = models.DateField(null=True, blank=True)
     warranty_until = models.DateField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    # Filled in when the asset leaves the fleet (see AssetDesk.retire).
+    retired_on = models.DateField(null=True, blank=True)
+    retired_reason = models.CharField(max_length=20, choices=RetireReason.choices, blank=True)
 
     class Meta:
         ordering = ["tag"]
@@ -216,3 +230,61 @@ class Ticket(models.Model):
         if self.status != self.Status.RESOLVED:
             raise DomainError("Only resolved tickets can be reopened.")
         self.status, self.resolved_at = self.Status.OPEN, None
+
+
+class Offboarding(models.Model):
+    """Why and when a person left. Written when IT offboards them; can be corrected later."""
+
+    class Reason(models.TextChoices):
+        RESIGNED = "resigned", "Resigned"
+        CONTRACT_ENDED = "contract_ended", "Contract ended"
+        INTERNSHIP_ENDED = "internship_ended", "Internship ended"
+        TERMINATED = "terminated", "Terminated"
+        OTHER = "other", "Other"
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                             related_name="it_offboardings")
+    reason = models.CharField(max_length=20, choices=Reason.choices, default=Reason.OTHER)
+    last_day = models.DateField()
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-last_day", "-id"]
+
+
+class HistoryEntry(models.Model):
+    """Append-only audit trail: who did what, when. Written by audit.record(), never edited.
+
+    Names and tags are copied in so an entry still reads correctly after the
+    asset or person is deleted.
+    """
+
+    class Category(models.TextChoices):
+        ASSET = "asset", "Assets"
+        LOAN = "loan", "Issue / return"
+        BREAKAGE = "breakage", "Breakages"
+        PERSON = "person", "People"
+        TICKET = "ticket", "Tickets"
+
+    at = models.DateTimeField(default=timezone.now, db_index=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                              on_delete=models.SET_NULL, related_name="+")
+    actor_name = models.CharField(max_length=150, blank=True)
+    category = models.CharField(max_length=10, choices=Category.choices)
+    action = models.CharField(max_length=30)
+    summary = models.CharField(max_length=300)
+    asset = models.ForeignKey(Asset, null=True, blank=True, on_delete=models.SET_NULL,
+                              related_name="history")
+    asset_tag = models.CharField(max_length=30, blank=True)
+    person = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="it_history")
+    person_name = models.CharField(max_length=150, blank=True)
+    details = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-at", "-id"]
+        verbose_name_plural = "history entries"
+
+    def __str__(self):
+        return f"{self.at:%Y-%m-%d %H:%M} {self.summary}"

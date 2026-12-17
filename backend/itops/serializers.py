@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .models import Allocation, Asset, Incident, Ticket
+from .models import Allocation, Asset, HistoryEntry, Incident, Offboarding, Ticket
 from .services import person_name
 
 User = get_user_model()
@@ -14,7 +14,7 @@ class AssetSerializer(serializers.ModelSerializer):
     class Meta:
         model = Asset
         fields = "__all__"
-        read_only_fields = ["status", "assigned_to", "issued_on"]  # changed via the desk only
+        read_only_fields = ["status", "assigned_to", "issued_on", "retired_on", "retired_reason"]  # changed via the desk only
 
     def get_holder_name(self, obj):
         return person_name(obj.assigned_to)
@@ -51,6 +51,25 @@ class IncidentSerializer(serializers.ModelSerializer):
 
     def get_holder_name(self, obj):
         return person_name(obj.holder)
+
+
+class OffboardingSerializer(serializers.ModelSerializer):
+    user_name = serializers.SerializerMethodField()
+    reason_label = serializers.CharField(source="get_reason_display", read_only=True)
+
+    class Meta:
+        model = Offboarding
+        fields = "__all__"
+
+    def get_user_name(self, obj):
+        return person_name(obj.user)
+
+
+class HistorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = HistoryEntry
+        fields = ["id", "at", "actor_name", "category", "action", "summary",
+                  "asset", "asset_tag", "person", "person_name", "details"]
 
 
 class TicketSerializer(serializers.ModelSerializer):
@@ -112,6 +131,39 @@ class OffboardInput(serializers.Serializer):
     returns = serializers.DictField(child=serializers.ChoiceField(Allocation.Condition.choices))
     returned_on = serializers.DateField(required=False)
     deactivate = serializers.BooleanField(default=False)
+    leaving_reason = serializers.ChoiceField(Offboarding.Reason.choices,
+                                             default=Offboarding.Reason.OTHER)
+    last_day = serializers.DateField(required=False)
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RetireInput(serializers.Serializer):
+    retired_on = serializers.DateField(required=False)
+    reason = serializers.ChoiceField(Asset.RetireReason.choices, default=Asset.RetireReason.OTHER)
+    note = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+# Corrections: every field optional, only what is sent is changed.
+class AllocationEditInput(serializers.Serializer):
+    issued_on = serializers.DateField(required=False)
+    returned_on = serializers.DateField(required=False, allow_null=True)
+    issue_reason = serializers.ChoiceField(Allocation.IssueReason.choices, required=False)
+    return_reason = serializers.ChoiceField(Allocation.ReturnReason.choices, required=False)
+    return_condition = serializers.ChoiceField(Allocation.Condition.choices, required=False)
+    notes = serializers.CharField(required=False, allow_blank=True)
+
+
+class IncidentEditInput(serializers.Serializer):
+    broken_on = serializers.DateField(required=False)
+    reason = serializers.CharField(required=False)
+    resolved_on = serializers.DateField(required=False, allow_null=True)
+    resolution = serializers.CharField(required=False, allow_blank=True)
+
+
+class OffboardingEditInput(serializers.Serializer):
+    reason = serializers.ChoiceField(Offboarding.Reason.choices, required=False)
+    last_day = serializers.DateField(required=False)
+    notes = serializers.CharField(required=False, allow_blank=True)
 
 
 class NoteInput(serializers.Serializer):

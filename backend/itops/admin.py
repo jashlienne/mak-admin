@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Allocation, Asset, Incident, Ticket
+from .models import Allocation, Asset, HistoryEntry, Incident, Offboarding, Ticket
 
 
 class ReadOnlyAdmin(admin.ModelAdmin):
@@ -36,3 +36,18 @@ class IncidentAdmin(ReadOnlyAdmin):
 class TicketAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "reporter", "assignee", "category", "priority", "status")
     list_filter = ("status", "category", "priority")
+
+
+@admin.register(HistoryEntry)
+class HistoryEntryAdmin(ReadOnlyAdmin):
+    list_display = ("at", "category", "summary", "actor_name")
+    list_filter = ("category", "action")
+    search_fields = ("summary", "asset_tag", "person_name", "actor_name")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Offboarding)
+class OffboardingAdmin(ReadOnlyAdmin):
+    list_display = ("user", "reason", "last_day")
