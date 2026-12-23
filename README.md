@@ -42,6 +42,14 @@ For macOS or Linux:
 
 For the first run, create a Django superuser when prompted.
 
+`start.bat` is a setup convenience, not a requirement for starting the backend. After it has initialized the environment, start Django alone from the repository root with:
+
+```powershell
+.\backend\.venv\Scripts\python.exe .\backend\manage.py runserver
+```
+
+To start the frontend as well, open a second terminal and run `npm run dev` from `frontend`.
+
 ## URLs
 
 - Calendar: http://localhost:3000/admin/calendar
@@ -70,8 +78,8 @@ Asset status and holder changes should be performed in `/it`, because these acti
 Place the spreadsheet in the project root, then preview and import it:
 
 ```bat
-backend\.venv\Scripts\python.exe backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
-backend\.venv\Scripts\python.exe backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx"
+.\backend\.venv\Scripts\python.exe .\backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx" --dry-run
+.\backend\.venv\Scripts\python.exe .\backend\manage.py import_assets "EMPLOYEES ASSIGNED ASSET.xlsx"
 ```
 
 On macOS or Linux:
@@ -86,8 +94,8 @@ backend/.venv/bin/python backend/manage.py import_assets "EMPLOYEES ASSIGNED ASS
 Backend:
 
 ```bat
-backend\.venv\Scripts\python.exe backend\manage.py makemigrations --check --dry-run
-backend\.venv\Scripts\python.exe backend\manage.py test itops apps.staff_calendar
+.\backend\.venv\Scripts\python.exe .\backend\manage.py makemigrations --check --dry-run
+.\backend\.venv\Scripts\python.exe .\backend\manage.py test itops apps.staff_calendar
 ```
 
 Frontend:
